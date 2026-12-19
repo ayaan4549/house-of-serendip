@@ -16,3 +16,6 @@ Work only in `ayaan4549/house-of-serendip`, targeting `development/phase-1`. Thi
 - Security boundaries for artisans and admins; use least privilege. Never imply EDB or government approval without verification.
 - Progressive delivery: recover existing source → verified build → compelling non-transactional showcase → secure portals/database after hosting and requirements review.
 - Update `HOUSE-OF-SERENDIP-PROJECT-AUDIT.md` with true observed status and tests after substantive work.
+
+## Full-platform architecture rule (2026-12-19)
+The owner wants a **complete B2C + B2B + artisan consignment e-commerce platform built once**, not a showcase that will later be discarded. Read `HOUSE-OF-SERENDIP-ECOMMERCE-BLUEPRINT.md` before Stage 3 or later work. Retain the existing TanStack Start/React/Node Hostinger foundation and design extensible domain modules, secure roles, shared catalogue/stock/order engine and multilingual maker portal from the beginning. **Incremental staged releases are required, but replacement architectures are not**. Use disabled/demo integrations for checkout, payment, settlement and shipping until each is explicitly approved. Never silently activate commercial features. Reuse staging URL and deploy each tested stage only after an approved stage brief; wait for review between stages.
