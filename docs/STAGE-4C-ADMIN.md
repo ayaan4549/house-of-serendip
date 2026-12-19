@@ -1,0 +1,19 @@
+# Stage 4C — administration demonstration and integration contract
+Owner-approved while Stage 4B is blocked. The existing Node/TanStack application and approved 88-table proposed schema remain the single platform. No schema modification, external API, credentials, personal data, actual supplier records or commercial activity.
+
+## What is available
+- `/admin`: interactive synthetic-only Super Admin workspace. React state is local to the mounted component, reset by reload or Reset demo. No login, API, browser storage, session or network persistence. Every visitor to staging can see the synthetic admin demo; it is intentionally not a secure live administration system. Never connect real data or treat this as authentication.
+- `model.ts`: typed operations, state transitions, validation, immutable approved supplier rate in this demo, append-only in-memory audit, explicit own-supplier DTO allowlist. The actor/own ID is a trusted *in-process test input*, not an authenticated identity. Staff scenario selector only illustrates restrictions. No real financial records; no confidential real figures exist in the client bundle. In production do not bundle admin data: server-side authentication, permission checks, ownership-scoped repository methods and DB constraints are mandatory.
+- Supplier verification, consent and agreement approval are synthetic actions only (no identity/document validation or contract signature). Approval queues show submitted quantities and proposed minimum rate separately from agreed rates, GBP retail and wholesale. Simulated publication never changes the public catalogue. No real publication until consent, stock, costing, agreements and role policies verified.
+- Collections and content/media: local metadata revisions with English/Sinhala/Tamil collection title slots; recovered image files and actual collection pages are not modified. Real uploads/storage, translations, review and publishing deferred. Existing /artisan language switcher retained; full translated supplier portal Stage 6, including independently reviewed legal/financial translations.
+- Imports, inventory, customer, order sections are explicitly empty foundations, not working transaction systems. Staff-role provisioning, real auth, audit persistence and MFA remain gated.
+
+## Mapping to reviewed SQL proposals (not executed)
+| Domain | Proposed migration contract |
+| --- | --- |
+| Account, role, permission and audit | 001_identity: verified session, scoped membership and append-only audit |
+| Supplier identity, verification, product submissions, translated catalogue and media | 002_catalogue_parties: canonical supplier/product IDs, verification and consent evidence, versioned review |
+| Agreement history, agreed price versions, import shipment and stock lots, separate retail/wholesale price records | 003_consignment_inventory: immutable agreement/price history, separate costing and location/ownership |
+| Customer orders/allocations, supplier earnings and financial history, content revisions | 004_orders_finance: transactions, ledgers, notifications, content revisions |
+
+Future server adapter: resolve principal from verified session; derive supplier organisation scope server-side, never trust browser role/supplier ID; dedicated allowlist DTO queries, deny generic expand, gate each operation and read/export; use a transaction for command+audit, immutable price/agreement versions and unique IDs/idempotency; validate stock/consent/costing/effective terms before publication. Test with two real synthetic tenant accounts only after provider security and separate migration approval. The demo projection is not a proof of database or HTTP tenant isolation. Restore/export, DB grants, version, runtime credentials, MFA, private media and adversarial security acceptance remain Stage 4B/production prerequisites.
