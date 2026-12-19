@@ -1,6 +1,7 @@
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { validatePortalShipment } from "@/modules/artisan/portal";
 import { SupplierAdminExtras } from "@/modules/artisan/PortalWorkspace";
+import { TradeAdmin } from "@/modules/trade/TradeWorkspace";
 import { RetailAdmin } from "@/modules/commerce/RetailViews";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -46,6 +47,7 @@ const tabs = [
   ["Inventory", Boxes],
   ["Customers", Users],
   ["Orders", ClipboardList],
+  ["Wholesale", Building2],
   ["Content & media", Image],
   ["Staff & audit", ShieldCheck],
 ] as const;
@@ -311,10 +313,26 @@ export function AdminWorkspace() {
                         data.operations.prices.filter((p) => p.status === "draft").length,
                         "Pricing",
                       ],
-                      ["Demo orders", retail?.state.orders.length ?? 0, "Orders"],
+                      [
+                        "Retail demo orders",
+                        retail?.state.orders.filter((o) => !o.trade).length ?? 0,
+                        "Orders",
+                      ],
+                      [
+                        "Trade demo orders",
+                        retail?.state.orders.filter((o) => o.trade).length ?? 0,
+                        "Wholesale",
+                      ],
+                      [
+                        "Trade buyer approvals",
+                        retail?.state.trade.buyers.filter((b) => b.status === "pending").length ??
+                          0,
+                        "Wholesale",
+                      ],
                       [
                         "Awaiting confirmation",
-                        retail?.state.orders.filter((o) => o.status === "pending").length ?? 0,
+                        retail?.state.orders.filter((o) => !o.trade && o.status === "pending")
+                          .length ?? 0,
                         "Orders",
                       ],
                     ].map(([label, n, t]) => (
@@ -915,6 +933,7 @@ export function AdminWorkspace() {
                 />
               )}
               {(tab === "Customers" || tab === "Orders") && <RetailAdmin tab={tab} role={role} />}
+              {tab === "Wholesale" && <TradeAdmin role={role} />}
             </>
           )}
           {tab === "Staff & audit" && (

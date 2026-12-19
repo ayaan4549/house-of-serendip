@@ -740,7 +740,7 @@ export function applyOperation(
     }
   }
 }
-export function approvedSellingPrices(o: Operations, productId: string) {
+export function approvedSellingPrices(o: Operations, productId: string, requireStock = true) {
   const lookup = (channel: PriceInput["channel"]) =>
     o.prices
       .filter((p) => p.productId === productId && p.channel === channel && p.status === "approved")
@@ -763,7 +763,7 @@ export function approvedSellingPrices(o: Operations, productId: string) {
     cost.kind !== "final" ||
     o.costs.filter((c) => c.shipmentId === cost.shipmentId && c.kind === "final").at(-1)?.id !==
       cost.id ||
-    !o.lots.some((l) => l.lineId === retail.lineId && l.balances.available > 0)
+    (requireStock && !o.lots.some((l) => l.lineId === retail.lineId && l.balances.available > 0))
   )
     return undefined;
   return { retail, wholesale };

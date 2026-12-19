@@ -59,7 +59,13 @@ export type ContentRecord = {
   status: "draft" | "review";
   note: string;
 };
-export type Audit = { id: number; actor: StaffRole; action: string; target: string; at: string };
+export type Audit = {
+  id: number;
+  actor: StaffRole | "trade-buyer";
+  action: string;
+  target: string;
+  at: string;
+};
 export type Workspace = {
   suppliers: Supplier[];
   agreements: Agreement[];

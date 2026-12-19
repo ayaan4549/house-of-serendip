@@ -699,7 +699,8 @@ export function RetailAdmin({ tab, role }: { tab: "Orders" | "Customers"; role: 
   if (!store) return <p>Retail demonstration available in the integrated application.</p>;
   if (role !== "admin") return <p>Restricted workspace.</p>;
   const { state, update } = store;
-  const order = state.orders.find((o) => o.id === selected) ?? state.orders.at(-1);
+  const retailOrders = state.orders.filter((o) => !o.trade);
+  const order = retailOrders.find((o) => o.id === selected) ?? retailOrders.at(-1);
   function act(action: OrderAction) {
     if (!order) return;
     try {
@@ -751,7 +752,7 @@ export function RetailAdmin({ tab, role }: { tab: "Orders" | "Customers"; role: 
                   value={order.id}
                   onChange={(e) => setSelected(e.target.value)}
                 >
-                  {state.orders.map((o) => (
+                  {retailOrders.map((o) => (
                     <option key={o.id}>{o.id}</option>
                   ))}
                 </select>

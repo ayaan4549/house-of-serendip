@@ -179,3 +179,26 @@
     display: none !important;
   }
 }
+
+@media print {
+  body:has(.trade-print-active) * {
+    visibility: hidden;
+  }
+  body:has(.trade-print-active) .trade-print-active,
+  body:has(.trade-print-active) .trade-print-active * {
+    visibility: visible;
+  }
+  body:has(.trade-print-active) .trade-print-active {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    background: white;
+    color: black;
+    border: 0;
+  }
+  body:has(.trade-print-active) .trade-print-active button,
+  body:has(.trade-print-active) .trade-print-active input,
+  body:has(.trade-print-active) .trade-print-active select {
+    display: none;
+  }
+}

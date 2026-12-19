@@ -6,6 +6,7 @@ import { demoWorkspace } from "@/modules/admin/fixtures";
 import { approvedSellingPrices, allocateMinor, type StockState } from "@/modules/admin/operations";
 import type { Money } from "./model";
 import type { PortalData } from "@/modules/artisan/portal";
+import type { TradeData } from "@/modules/trade/trade";
 
 const check: (v: unknown, m: string) => asserts v = (v, m) => {
   if (!v) throw new Error(m);
@@ -51,9 +52,11 @@ export type RetailLine = {
   refunded: number;
   requested: number;
   refundableUnits: number[];
+  landedUnitMinor?: number; // trade snapshot in order currency
 };
 export type RetailOrder = {
   id: string;
+  trade?: { quoteId: string; currency: "GBP" | "EUR"; po: string; terms: number; country: string };
   requestId: string;
   customerId: string;
   status: OrderStatus;
@@ -79,6 +82,7 @@ export type RetailState = {
   accountId: string;
   revision: number;
   portal: PortalData;
+  trade: TradeData;
 };
 export function initialRetail(workspace = demoWorkspace()): RetailState {
   return {
@@ -97,6 +101,7 @@ export function initialRetail(workspace = demoWorkspace()): RetailState {
     ],
     accountId: "",
     revision: 0,
+    trade: { buyers: [], quotes: [], policies: {}, rules: {} },
     portal: { applications: {}, details: {}, acceptances: [], messages: [], sampleLoaded: false },
   };
 }
@@ -395,15 +400,74 @@ export function placeOrder(
     );
   const q = quote(state, input.code, input.shipping);
   check(q.signature === input.signature, "Price or basket changed; review the current quote.");
+  const next = reserveQuotedOrder(
+    state,
+    {
+      ...q,
+      requestId: input.requestId,
+      customerId: state.accountId || "DEMO-GUEST",
+      addressId: input.addressId,
+      shipping: input.shipping,
+      shippingTax: vat(q.shippingMinor, 2000),
+    },
+    at,
+  );
+  return { ...next, basket: [] };
+}
+// Internal shared reservation engine: input is derived from validated retail or trade quote,
+// never a direct browser/API payload. Stage 4B must add transactional locking.
+export type ReservationInput = Pick<
+  RetailOrder,
+  | "requestId"
+  | "customerId"
+  | "addressId"
+  | "shipping"
+  | "shippingMinor"
+  | "shippingTax"
+  | "discount"
+  | "gross"
+  | "tax"
+  | "trade"
+> & {
+  lines: {
+    slug: string;
+    quantity: number;
+    priceId: string;
+    unitGross: number;
+    vatBps: number;
+    discount: number;
+    gross: number;
+    tax: number;
+    landedUnitMinor?: number;
+  }[];
+};
+export function reserveQuotedOrder(
+  state: RetailState,
+  input: ReservationInput,
+  at: string,
+): RetailState {
+  if (state.orders.some((o) => o.requestId === input.requestId)) return state;
+  check(input.lines.length && input.lines.every((l) => isQty(l.quantity)), "Invalid allocation.");
   let workspace = state.workspace;
   const id = "HOS-DEMO-" + String(state.orders.length + 1).padStart(5, "0");
   const lines: RetailLine[] = [];
-  for (const item of q.lines) {
+  for (const item of input.lines) {
     const pid = state.catalog[item.slug]!;
-    const offerNow = offer({ ...state, workspace }, item.slug);
-    check(offerNow?.price && offerNow.price.id === item.priceId, "Approved price changed.");
+    const product = workspace.submissions.find((p) => p.id === pid);
+    const currentPrice = approvedSellingPrices(workspace.operations, pid)?.[
+      input.trade ? "wholesale" : "retail"
+    ];
+    check(
+      product?.status === "published" &&
+        workspace.suppliers.some((s) => s.id === product.supplierId && s.status === "approved") &&
+        workspace.collections.some(
+          (c) => c.id === product.collection && c.status === "published",
+        ) &&
+        currentPrice?.id === item.priceId,
+      "Approved price changed or stock unavailable.",
+    );
     const lots = workspace.operations.lots.filter(
-      (l) => l.productId === pid && l.lineId === offerNow.price!.lineId && l.balances.available > 0,
+      (l) => l.productId === pid && l.lineId === currentPrice!.lineId && l.balances.available > 0,
     );
     let remaining = item.quantity;
     const allocations = lots.flatMap((l) => {
@@ -448,6 +512,7 @@ export function placeOrder(
         refunded: 0,
         requested: 0,
         refundableUnits,
+        ...(item.landedUnitMinor === undefined ? {} : { landedUnitMinor: item.landedUnitMinor }),
       };
       workspace = move(workspace, lot.id, "available", "reserved", quantity, "Order " + id, at);
       lines.push(line);
@@ -456,16 +521,17 @@ export function placeOrder(
   const order: RetailOrder = {
     id,
     requestId: input.requestId,
-    customerId: state.accountId || "DEMO-GUEST",
+    customerId: input.customerId,
+    ...(input.trade ? { trade: { ...input.trade } } : {}),
     status: "pending",
     date: at,
     addressId: input.addressId,
     shipping: input.shipping,
-    shippingMinor: q.shippingMinor,
-    shippingTax: vat(q.shippingMinor, 2000),
-    discount: q.discount,
-    gross: q.gross,
-    tax: q.tax,
+    shippingMinor: input.shippingMinor,
+    shippingTax: input.shippingTax,
+    discount: input.discount,
+    gross: input.gross,
+    tax: input.tax,
     tracking: [],
     lines,
     events: [{ at, summary: "Simulated checkout; stock reserved. No payment taken." }],
@@ -474,7 +540,6 @@ export function placeOrder(
     ...state,
     workspace: audit(workspace, "demo-order", id, at),
     orders: [...state.orders, order],
-    basket: [],
     revision: state.revision + 1,
   };
 }
@@ -576,7 +641,7 @@ export function requestReturn(
 ): RetailState {
   const next = structuredClone(state);
   const o = next.orders.find(
-    (o) => o.id === id && o.customerId === (state.accountId || "DEMO-GUEST"),
+    (o) => !o.trade && o.id === id && o.customerId === (state.accountId || "DEMO-GUEST"),
   );
   check(o?.status === "delivered", "Delivered order belonging to this demo customer required.");
   const l = o.lines.find((l) => l.id === lineId);
