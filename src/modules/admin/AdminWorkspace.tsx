@@ -1,4 +1,6 @@
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
+import { validatePortalShipment } from "@/modules/artisan/portal";
+import { SupplierAdminExtras } from "@/modules/artisan/PortalWorkspace";
 import { RetailAdmin } from "@/modules/commerce/RetailViews";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -128,6 +130,7 @@ export function AdminWorkspace() {
   // Demo actions only; integrated state is shared in memory and resets on refresh.
   function run(command: Command) {
     try {
+      if (retail) validatePortalShipment(retail.state, command);
       if (retail && command.type === "operation" && command.command.kind === "move") {
         const move = command.command;
         if (
@@ -390,6 +393,7 @@ export function AdminWorkspace() {
                   </Panel>
                   {s && (
                     <Panel title={s.brand}>
+                      <SupplierAdminExtras supplierId={s.id} role={role} />
                       <dl className="grid gap-3 sm:grid-cols-2 text-sm">
                         {Object.entries({
                           ID: s.id,
@@ -612,6 +616,7 @@ export function AdminWorkspace() {
                   </Panel>
                   {p && (
                     <Panel title={p.name}>
+                      <SupplierAdminExtras supplierId={p.supplierId} productId={p.id} role={role} />
                       <p className="text-sm">
                         {p.id} · {p.collection} · {p.quantity} proposed units ·{" "}
                         <Status value={p.status} />

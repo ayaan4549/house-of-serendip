@@ -5,6 +5,7 @@ import { applyCommand, type Workspace, type Command, type StaffRole } from "@/mo
 import { demoWorkspace } from "@/modules/admin/fixtures";
 import { approvedSellingPrices, allocateMinor, type StockState } from "@/modules/admin/operations";
 import type { Money } from "./model";
+import type { PortalData } from "@/modules/artisan/portal";
 
 const check: (v: unknown, m: string) => asserts v = (v, m) => {
   if (!v) throw new Error(m);
@@ -77,6 +78,7 @@ export type RetailState = {
   accounts: DemoAccount[];
   accountId: string;
   revision: number;
+  portal: PortalData;
 };
 export function initialRetail(workspace = demoWorkspace()): RetailState {
   return {
@@ -95,6 +97,7 @@ export function initialRetail(workspace = demoWorkspace()): RetailState {
     ],
     accountId: "",
     revision: 0,
+    portal: { applications: {}, details: {}, acceptances: [], messages: [], sampleLoaded: false },
   };
 }
 export const isUnique = (p: Product) =>
