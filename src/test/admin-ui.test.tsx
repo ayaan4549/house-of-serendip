@@ -19,3 +19,17 @@ describe("admin workspace", () => {
     expect(screen.getByText("Restricted workspace")).toBeInTheDocument();
   });
 });
+
+it("loads the synthetic consolidated import and saves a costing snapshot through the existing tabs", () => {
+  render(<AdminWorkspace />);
+  fireEvent.click(screen.getByRole("button", { name: "Imports" }));
+  fireEvent.click(screen.getByRole("button", { name: "Load two-supplier demonstration" }));
+  expect(screen.getByText(/Synthetic import scenario loaded/)).toBeInTheDocument();
+  expect(screen.getByText(/Demo woven textile · LIN-0001/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Landed costs" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save estimate version" }));
+  expect(screen.getByText(/COST-0001 · v1 · estimate/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Pricing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Calculate and save price draft" }));
+  expect(screen.getByText(/PRICE-0001 · retail · draft/)).toBeInTheDocument();
+});

@@ -1,3 +1,11 @@
+import {
+  applyOperation,
+  approvedSellingPrices,
+  supplierStockProjection,
+  supplierShipmentProjection,
+  type Operations,
+  type OperationCommand,
+} from "./operations";
 import type { CollectionLocale, CollectionStatus } from "@/modules/catalogue/collections";
 import type { Currency, Money } from "@/modules/commerce/model";
 
@@ -30,6 +38,7 @@ export type Submission = {
   quantity: number;
   minimum: Money;
   agreed?: Money;
+  agreedAgreementId?: string;
   retail?: Money;
   wholesale?: Money;
   status: "review" | "approved" | "rejected" | "published";
@@ -58,15 +67,20 @@ export type Workspace = {
   collections: CollectionRecord[];
   content: ContentRecord[];
   audit: Audit[];
+  operations: Operations;
 };
 export type Command =
+  | { type: "operation"; command: OperationCommand }
   | { type: "register"; supplier: Omit<Supplier, "id" | "status"> }
   | { type: "verify"; id: string; status: SupplierStatus }
   | { type: "agreement"; id: string; terms: Agreement["terms"]; effectiveDate: string }
   | { type: "approveAgreement"; id: string }
   | {
       type: "submit";
-      product: Omit<Submission, "id" | "status" | "agreed" | "retail" | "wholesale">;
+      product: Omit<
+        Submission,
+        "id" | "status" | "agreed" | "agreedAgreementId" | "retail" | "wholesale"
+      >;
     }
   | { type: "review"; id: string; decision: "approved" | "rejected" }
   | { type: "supplierPrice"; id: string; amount: Money }
@@ -86,7 +100,7 @@ const nextId = (prefix: string, records: { id: string }[]) =>
 const validMoney = (m: Money, currency?: Currency) =>
   Number.isSafeInteger(m.minor) &&
   m.minor > 0 &&
-  ["GBP", "LKR", "EUR"].includes(m.currency) &&
+  ["GBP", "LKR", "EUR", "USD"].includes(m.currency) &&
   (!currency || currency === m.currency);
 const requireRule: (condition: unknown, message: string) => asserts condition = (
   condition,
@@ -112,6 +126,10 @@ export function applyCommand(
   const next = structuredClone(state);
   let target = "";
   switch (cmd.type) {
+    case "operation": {
+      target = applyOperation(next, role, cmd.command, at);
+      break;
+    }
     case "register": {
       const s = cmd.supplier;
       requireRule(
@@ -192,7 +210,16 @@ export function applyCommand(
         "Valid supplier, collection, quantity and minimum price required.",
       );
       target = nextId("PRD", next.submissions);
-      next.submissions.push({ ...p, id: target, status: "review" });
+      next.submissions.push({
+        id: target,
+        status: "review",
+        supplierId: p.supplierId,
+        name: p.name,
+        collection: p.collection,
+        quantity: p.quantity,
+        minimum: { currency: p.minimum.currency, minor: p.minimum.minor },
+        consent: p.consent === true,
+      });
       break;
     }
     case "review": {
@@ -216,16 +243,20 @@ export function applyCommand(
           cmd.amount.minor >= p.minimum.minor,
         "Approved product and rate at or above minimum required; approved rates are immutable in this preview.",
       );
-      requireRule(
-        next.agreements.some(
+      const agreement = next.agreements
+        .filter(
           (a) =>
             a.supplierId === p.supplierId &&
             a.status === "approved" &&
             a.effectiveDate <= at.slice(0, 10),
-        ) && next.suppliers.some((s) => s.id === p.supplierId && s.status === "approved"),
+        )
+        .sort((a, b) => b.version - a.version)[0];
+      requireRule(
+        agreement && next.suppliers.some((s) => s.id === p.supplierId && s.status === "approved"),
         "Effective approved supplier agreement required.",
       );
-      p.agreed = cmd.amount;
+      p.agreed = { currency: cmd.amount.currency, minor: cmd.amount.minor };
+      p.agreedAgreementId = agreement.id;
       target = p.id;
       break;
     }
@@ -239,23 +270,29 @@ export function applyCommand(
           cmd.wholesale.minor <= cmd.retail.minor,
         "Approved product, agreed supplier price and valid GBP retail/wholesale prices required.",
       );
+      // Legacy proposed prices only; publication reads approved cost-linked versions.
       p.retail = cmd.retail;
       p.wholesale = cmd.wholesale;
       target = p.id;
       break;
     }
     case "publish": {
+      const approved = approvedSellingPrices(next.operations, cmd.id);
+      requireRule(
+        approved,
+        "Approved final-cost retail and wholesale prices and available stock required.",
+      );
       const p = next.submissions.find((x) => x.id === cmd.id);
       requireRule(
         p?.status === "approved" &&
           p.agreed &&
-          p.retail &&
-          p.wholesale &&
           p.consent &&
           next.suppliers.some((s) => s.id === p.supplierId && s.status === "approved") &&
           next.collections.some((c) => c.id === p.collection && c.status === "published"),
         "Approval, consent, prices, verified supplier and published collection are required.",
       );
+      p.retail = { currency: "GBP", minor: approved.retail.promoGrossMinor };
+      p.wholesale = { currency: "GBP", minor: approved.wholesale.promoGrossMinor };
       p.status = "published";
       target = p.id;
       break;
@@ -285,7 +322,13 @@ export function applyCommand(
       break;
     }
   }
-  next.audit.push({ id: next.audit.length + 1, actor: role, action: cmd.type, target, at });
+  next.audit.push({
+    id: next.audit.length + 1,
+    actor: role,
+    action: cmd.type === "operation" ? cmd.command.kind : cmd.type,
+    target,
+    at,
+  });
   return next;
 }
 // Explicit allowlist projection; no spread of private commercial or customer records.
@@ -305,6 +348,8 @@ export function supplierProjection(state: Workspace, ownId: string) {
         minimum: { ...p.minimum },
         agreed: p.agreed ? { ...p.agreed } : undefined,
       })),
+    inventory: supplierStockProjection(state.operations, ownId),
+    shipments: supplierShipmentProjection(state.operations, ownId),
     agreements: state.agreements
       .filter((a) => a.supplierId === s.id)
       .map((a) => ({

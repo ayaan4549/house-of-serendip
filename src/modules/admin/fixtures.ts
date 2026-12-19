@@ -1,4 +1,5 @@
 import { COLLECTIONS } from "@/modules/catalogue/collections";
+import { emptyOperations } from "./operations";
 import type { Workspace } from "./model";
 export function demoWorkspace(): Workspace {
   return {
@@ -49,7 +50,7 @@ export function demoWorkspace(): Workspace {
         id: "PRD-0002",
         supplierId: "SUP-0002",
         name: "Sample clay proposal",
-        collection: "pottery-clay",
+        collection: "pottery",
         quantity: 6,
         minimum: { currency: "LKR", minor: 120000 },
         status: "review",
@@ -81,5 +82,6 @@ export function demoWorkspace(): Workspace {
       },
     ],
     audit: [],
+    operations: emptyOperations(),
   };
 }

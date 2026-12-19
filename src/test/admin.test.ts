@@ -50,7 +50,7 @@ describe("isolated administration demonstration", () => {
     ] as Command[])
       expect(() => applyCommand(demoWorkspace(), role, cmd, at)).toThrow("Permission denied");
   });
-  it("enforces approval, agreement, fixed rate, independent selling prices and simulated publication", () => {
+  it("enforces approval, agreement, fixed rate, independent draft selling prices and blocks uncosted publication", () => {
     const initial = demoWorkspace();
     expect(() => act(initial, { type: "publish", id: "PRD-0001" })).toThrow();
     let s = act(initial, { type: "review", id: "PRD-0001", decision: "approved" });
@@ -80,9 +80,9 @@ describe("isolated administration demonstration", () => {
       retail: { currency: "GBP", minor: 5900 },
       wholesale: { currency: "GBP", minor: 3900 },
     });
-    s = act(s, { type: "publish", id: "PRD-0001" });
+    expect(() => act(s, { type: "publish", id: "PRD-0001" })).toThrow("final-cost");
     expect(s.submissions[0]).toMatchObject({
-      status: "published",
+      status: "approved",
       agreed: { currency: "LKR", minor: 200000 },
       retail: { minor: 5900 },
     });
@@ -91,7 +91,6 @@ describe("isolated administration demonstration", () => {
       "supplierPrice",
       "sellingPrice",
       "sellingPrice",
-      "publish",
     ]);
     expect(initial.audit).toHaveLength(0);
     s = act(s, { type: "verify", id: "SUP-0001", status: "suspended" });

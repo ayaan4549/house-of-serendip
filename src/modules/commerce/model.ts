@@ -1,7 +1,7 @@
 // Shared domain contracts. No storage, authorisation or commercial mutation is implemented here.
 // All identifiers and financial calculations must be validated by the future server repository.
 export type Id = string;
-export type Currency = "GBP" | "EUR" | "LKR";
+export type Currency = "GBP" | "EUR" | "LKR" | "USD";
 export type Money = Readonly<{ currency: Currency; minor: number }>;
 export type RecordMode = "demo" | "verified";
 export type Role =

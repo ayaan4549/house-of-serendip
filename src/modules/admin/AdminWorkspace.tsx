@@ -22,6 +22,13 @@ import {
   type Workspace,
 } from "./model";
 import { demoWorkspace } from "./fixtures";
+import {
+  ImportsWorkspace,
+  CostWorkspace,
+  PricingWorkspace,
+  InventoryWorkspace,
+} from "./OperationsWorkspace";
+import { loadImportExample } from "./operations-example";
 
 const tabs = [
   ["Overview", LayoutDashboard],
@@ -31,6 +38,7 @@ const tabs = [
   ["Collections", Boxes],
   ["Pricing", Wallet],
   ["Imports", Truck],
+  ["Landed costs", Wallet],
   ["Inventory", Boxes],
   ["Customers", Users],
   ["Orders", ClipboardList],
@@ -263,6 +271,26 @@ export function AdminWorkspace() {
                         "Demo published",
                         data.submissions.filter((p) => p.status === "published").length,
                         "Products",
+                      ],
+                      [
+                        "Active imports",
+                        data.operations.shipments.filter((s) => s.status !== "closed").length,
+                        "Imports",
+                      ],
+                      [
+                        "Units in inspection",
+                        data.operations.lots.reduce((n, l) => n + l.balances.inspection, 0),
+                        "Inventory",
+                      ],
+                      [
+                        "Low-stock lots",
+                        data.operations.lots.filter((l) => l.balances.available <= 2).length,
+                        "Inventory",
+                      ],
+                      [
+                        "Draft prices",
+                        data.operations.prices.filter((p) => p.status === "draft").length,
+                        "Pricing",
                       ],
                     ].map(([label, n, t]) => (
                       <button
@@ -539,13 +567,9 @@ export function AdminWorkspace() {
                   </Panel>
                 </>
               )}
-              {(tab === "Products" || tab === "Pricing") && (
+              {tab === "Products" && (
                 <>
-                  <Panel
-                    title={
-                      tab === "Products" ? "Submission queue" : "Confidential pricing workspace"
-                    }
-                  >
+                  <Panel title="Submission queue">
                     <div className="space-y-3">
                       {filtered.products.map((p) => (
                         <button
@@ -630,39 +654,10 @@ export function AdminWorkspace() {
                               <button className={btn}>Approve rate</button>
                             </form>
                           )}
-                          <form
-                            key={p.id}
-                            className="grid sm:grid-cols-2 gap-3"
-                            onSubmit={(e) => {
-                              const f = formData(e);
-                              run({
-                                type: "sellingPrice",
-                                id: p.id,
-                                retail: { currency: "GBP", minor: minor(f, "retail") },
-                                wholesale: { currency: "GBP", minor: minor(f, "wholesale") },
-                              });
-                            }}
-                          >
-                            <Label label="Retail price (GBP)">
-                              <input
-                                required
-                                className={field}
-                                name="retail"
-                                inputMode="decimal"
-                                defaultValue={p.retail ? p.retail.minor / 100 : ""}
-                              />
-                            </Label>
-                            <Label label="Wholesale price (GBP)">
-                              <input
-                                required
-                                className={field}
-                                name="wholesale"
-                                inputMode="decimal"
-                                defaultValue={p.wholesale ? p.wholesale.minor / 100 : ""}
-                              />
-                            </Label>
-                            <button className={btn}>Set selling prices</button>
-                          </form>
+                          <p className="text-sm">
+                            Prepare and approve landed-cost-linked retail and wholesale prices in
+                            Pricing.
+                          </p>
                           <button
                             className={primary}
                             onClick={() => run({ type: "publish", id: p.id })}
@@ -670,8 +665,8 @@ export function AdminWorkspace() {
                             Simulate publication
                           </button>
                           <p className="text-xs text-muted-foreground">
-                            Does not publish to the storefront. Live publication additionally
-                            requires received stock and costing verification.
+                            Simulated publication requires available stock, the latest final cost
+                            and approved channel prices. It never changes the storefront.
                           </p>
                         </div>
                       )}
@@ -690,7 +685,10 @@ export function AdminWorkspace() {
                               name: str(f, "name"),
                               collection: str(f, "collection"),
                               quantity: Number(str(f, "quantity")),
-                              minimum: { currency: "LKR", minor: minor(f, "minimum") },
+                              minimum: {
+                                currency: str(f, "currency") as Submission["minimum"]["currency"],
+                                minor: minor(f, "minimum"),
+                              },
                               consent: f.has("consent"),
                             },
                           });
@@ -729,7 +727,14 @@ export function AdminWorkspace() {
                             name="quantity"
                           />
                         </Label>
-                        <Label label="Supplier minimum (LKR)">
+                        <Label label="Supplier currency">
+                          <select name="currency" className={field}>
+                            {["LKR", "GBP", "USD", "EUR"].map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                          </select>
+                        </Label>
+                        <Label label="Supplier minimum">
                           <input required className={field} inputMode="decimal" name="minimum" />
                         </Label>
                         <label className="flex gap-2 items-center text-sm">
@@ -851,7 +856,38 @@ export function AdminWorkspace() {
                   </p>
                 </Panel>
               )}
-              {(["Imports", "Inventory", "Customers", "Orders"] as Tab[]).includes(tab) && (
+              {tab === "Imports" && (
+                <ImportsWorkspace
+                  data={data}
+                  run={(command) => run({ type: "operation", command })}
+                  loadExample={() => {
+                    try {
+                      setData(loadImportExample(data, new Date().toISOString()));
+                      setError(false);
+                      setMessage("Synthetic import scenario loaded and audited.");
+                    } catch (e) {
+                      setError(true);
+                      setMessage(e instanceof Error ? e.message : "Example failed");
+                    }
+                  }}
+                />
+              )}
+              {tab === "Landed costs" && (
+                <CostWorkspace data={data} run={(command) => run({ type: "operation", command })} />
+              )}
+              {tab === "Pricing" && (
+                <PricingWorkspace
+                  data={data}
+                  run={(command) => run({ type: "operation", command })}
+                />
+              )}
+              {tab === "Inventory" && (
+                <InventoryWorkspace
+                  data={data}
+                  run={(command) => run({ type: "operation", command })}
+                />
+              )}
+              {(["Customers", "Orders"] as Tab[]).includes(tab) && (
                 <Panel title={tab + " foundation"}>
                   <p className="mb-4 text-sm text-muted-foreground">
                     No records or transactions exist. These are the planned operational fields;
