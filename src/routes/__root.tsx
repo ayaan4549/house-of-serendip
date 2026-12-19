@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { RetailProvider } from "@/modules/commerce/RetailProvider";
 import { SiteShell } from "@/components/site/site-shell";
 import appCss from "../styles.css?url";
 
@@ -78,13 +79,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "House of Serendip" },
       {
         name: "description",
-        content: "House of Serendip development showcase. No orders or payments.",
+        content: "House of Serendip development showcase. Simulated orders only. No real payments.",
       },
       { name: "author", content: "House of Serendip" },
       { property: "og:title", content: "House of Serendip" },
       {
         property: "og:description",
-        content: "House of Serendip development showcase. No orders or payments.",
+        content: "House of Serendip development showcase. Simulated orders only. No real payments.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -124,9 +125,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteShell>
-        <Outlet />
-      </SiteShell>
+      <RetailProvider>
+        <SiteShell>
+          <Outlet />
+        </SiteShell>
+      </RetailProvider>
     </QueryClientProvider>
   );
 }

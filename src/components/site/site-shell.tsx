@@ -1,3 +1,4 @@
+import { BasketLink } from "@/modules/commerce/RetailViews";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -22,17 +23,17 @@ export function SiteShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <div className="bg-teal-deep px-4 py-2 text-center text-xs tracking-wide text-primary-foreground">
-        Development preview · Illustrative collections · No orders or payments
+        Development preview · Simulated orders only · No real payments
       </div>
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-4 sm:px-5 lg:px-8">
           <Link
             to="/"
             className="shrink-0 text-primary"
             onClick={() => setOpen(false)}
             aria-label="House of Serendip home"
           >
-            <span className="block font-serif text-2xl leading-none sm:text-3xl">
+            <span className="block font-serif text-xl leading-none sm:text-3xl">
               House of Serendip
             </span>
             <span className="mt-1 block text-[0.58rem] tracking-[.24em] uppercase">
@@ -95,7 +96,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <BasketLink />
             <Link
               to="/shop"
               search={{ category: "all", q: "", sort: "featured" }}

@@ -1,3 +1,5 @@
+import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
+import { RetailAdmin } from "@/modules/commerce/RetailViews";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity,
@@ -111,7 +113,10 @@ function minor(f: FormData, k: string) {
   return /^\d+(\.\d{1,2})?$/.test(v) ? Math.round(Number(v) * 100) : NaN;
 }
 export function AdminWorkspace() {
-  const [data, setData] = useState(demoWorkspace);
+  const retail = useOptionalRetail();
+  const [localData, setLocalData] = useState(demoWorkspace);
+  const data = retail?.state.workspace ?? localData;
+  const setData = retail?.setWorkspace ?? setLocalData;
   const [tab, setTab] = useState<Tab>("Overview");
   const [role, setRole] = useState<StaffRole>("admin");
   const [message, setMessage] = useState("");
@@ -120,9 +125,19 @@ export function AdminWorkspace() {
   const [selected, setSelected] = useState("");
   const filtered = rows(data, query);
   const allowed = role === "admin";
-  // Demo actions only; state is isolated per component and resets on refresh.
+  // Demo actions only; integrated state is shared in memory and resets on refresh.
   function run(command: Command) {
     try {
+      if (retail && command.type === "operation" && command.command.kind === "move") {
+        const move = command.command;
+        if (
+          (["reserved", "sold"].includes(move.from) || ["reserved", "sold"].includes(move.to)) &&
+          retail.state.workspace.operations.lots.some(
+            (l) => l.id === move.lotId && Object.values(retail.state.catalog).includes(l.productId),
+          )
+        )
+          throw new Error("Use the order workspace for reserved or sold retail stock.");
+      }
       setData(applyCommand(data, role, command, new Date().toISOString()));
       setError(false);
       setMessage("Demonstration change recorded in audit history.");
@@ -154,7 +169,8 @@ export function AdminWorkspace() {
         <button
           className={btn}
           onClick={() => {
-            setData(demoWorkspace());
+            if (retail) retail.reset();
+            else setData(demoWorkspace());
             setMessage("Demonstration reset.");
             setError(false);
             setSelected("");
@@ -166,7 +182,7 @@ export function AdminWorkspace() {
       <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
         <strong>Public staging demonstration — synthetic records only.</strong> No verified login,
         database, live orders, payments or publication. Do not enter real details. Changes reset on
-        refresh and never affect the storefront.
+        refresh. Synthetic order stock is shared with the demo storefront in this session.
       </div>
       <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         <aside className="rounded-lg border bg-card p-3 lg:self-start">
@@ -291,6 +307,12 @@ export function AdminWorkspace() {
                         "Draft prices",
                         data.operations.prices.filter((p) => p.status === "draft").length,
                         "Pricing",
+                      ],
+                      ["Demo orders", retail?.state.orders.length ?? 0, "Orders"],
+                      [
+                        "Awaiting confirmation",
+                        retail?.state.orders.filter((o) => o.status === "pending").length ?? 0,
+                        "Orders",
                       ],
                     ].map(([label, n, t]) => (
                       <button
@@ -887,39 +909,7 @@ export function AdminWorkspace() {
                   run={(command) => run({ type: "operation", command })}
                 />
               )}
-              {(["Customers", "Orders"] as Tab[]).includes(tab) && (
-                <Panel title={tab + " foundation"}>
-                  <p className="mb-4 text-sm text-muted-foreground">
-                    No records or transactions exist. These are the planned operational fields;
-                    creation remains disabled pending secure storage and the approved later stage.
-                  </p>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b text-left">
-                          {{
-                            Imports: ["Shipment", "Consignments", "Customs status", "Receipt"],
-                            Inventory: ["Lot", "Supplier", "Location", "QC", "Available"],
-                            Customers: ["Customer ID", "Account type", "Verification"],
-                            Orders: ["Order", "Channel", "Allocation", "Fulfilment"],
-                          }[tab as "Imports" | "Inventory" | "Customers" | "Orders"].map((x) => (
-                            <th key={x} className="p-2">
-                              {x}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                            No demo records
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </Panel>
-              )}
+              {(tab === "Customers" || tab === "Orders") && <RetailAdmin tab={tab} role={role} />}
             </>
           )}
           {tab === "Staff & audit" && (

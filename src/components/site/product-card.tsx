@@ -1,9 +1,13 @@
+import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
+import { offer } from "@/modules/commerce/retail";
 import { Link } from "@tanstack/react-router";
 import { categoryName, type Product } from "@/data/products";
 import { formatGBP } from "@/lib/cart";
 import { ShowcaseBadge } from "./bits";
 
 export function ProductCard({ product }: { product: Product }) {
+  const demo = useOptionalRetail();
+  const current = demo ? offer(demo.state, product.slug) : undefined;
   return (
     <article className="group flex flex-col" data-testid="product-card">
       <Link
@@ -29,8 +33,13 @@ export function ProductCard({ product }: { product: Product }) {
           </Link>
         </h3>
         <p className="mt-1 text-base font-medium">
-          {formatGBP(product.pricePence)}{" "}
+          {formatGBP(current?.unitGross ?? product.pricePence)}{" "}
           <span className="text-xs font-normal text-muted-foreground">illustrative price</span>
+          {current && (
+            <span className="block text-xs text-muted-foreground">
+              {current.available ? current.available + " demo units" : "Unavailable in demo"}
+            </span>
+          )}
         </p>
       </div>
     </article>

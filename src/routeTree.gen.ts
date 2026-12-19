@@ -15,6 +15,8 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArtisanRouteImport } from './routes/artisan'
 import { Route as ArtisansRouteImport } from './routes/artisans'
+import { Route as BasketRouteImport } from './routes/basket'
+import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as PartnershipsRouteImport } from './routes/partnerships'
 import { Route as WholesaleRouteImport } from './routes/wholesale'
@@ -50,6 +52,16 @@ const ArtisanRoute = ArtisanRouteImport.update({
 const ArtisansRoute = ArtisansRouteImport.update({
   id: '/artisans',
   path: '/artisans',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BasketRoute = BasketRouteImport.update({
+  id: '/basket',
+  path: '/basket',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelpRoute = HelpRouteImport.update({
@@ -90,6 +102,8 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
   '/artisans': typeof ArtisansRoute
+  '/basket': typeof BasketRoute
+  '/checkout': typeof CheckoutRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
@@ -104,6 +118,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
   '/artisans': typeof ArtisansRoute
+  '/basket': typeof BasketRoute
+  '/checkout': typeof CheckoutRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
@@ -119,6 +135,8 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
   '/artisans': typeof ArtisansRoute
+  '/basket': typeof BasketRoute
+  '/checkout': typeof CheckoutRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
@@ -135,6 +153,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/artisan'
     | '/artisans'
+    | '/basket'
+    | '/checkout'
     | '/help'
     | '/partnerships'
     | '/wholesale'
@@ -149,6 +169,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/artisan'
     | '/artisans'
+    | '/basket'
+    | '/checkout'
     | '/help'
     | '/partnerships'
     | '/wholesale'
@@ -163,6 +185,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/artisan'
     | '/artisans'
+    | '/basket'
+    | '/checkout'
     | '/help'
     | '/partnerships'
     | '/wholesale'
@@ -178,6 +202,8 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   ArtisanRoute: typeof ArtisanRoute
   ArtisansRoute: typeof ArtisansRoute
+  BasketRoute: typeof BasketRoute
+  CheckoutRoute: typeof CheckoutRoute
   HelpRoute: typeof HelpRoute
   PartnershipsRoute: typeof PartnershipsRoute
   WholesaleRoute: typeof WholesaleRoute
@@ -228,6 +254,20 @@ declare module '@tanstack/react-router' {
       path: '/artisans'
       fullPath: '/artisans'
       preLoaderRoute: typeof ArtisansRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/basket': {
+      id: '/basket'
+      path: '/basket'
+      fullPath: '/basket'
+      preLoaderRoute: typeof BasketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help': {
@@ -282,6 +322,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   ArtisanRoute: ArtisanRoute,
   ArtisansRoute: ArtisansRoute,
+  BasketRoute: BasketRoute,
+  CheckoutRoute: CheckoutRoute,
   HelpRoute: HelpRoute,
   PartnershipsRoute: PartnershipsRoute,
   WholesaleRoute: WholesaleRoute,
