@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, HandHeart, Globe2, Sprout } from "lucide-react";
 import hero from "@/assets/hero.jpg";
 import coast from "@/assets/story-coast.jpg";
-import { CATEGORIES, PRODUCTS } from "@/data/products";
+import { PRODUCTS } from "@/data/products";
+import { visibleCollections, collectionCopy } from "@/modules/catalogue/collections";
 import { MAKERS } from "@/data/makers";
 import { ProductCard } from "@/components/site/product-card";
 
@@ -59,26 +60,36 @@ function Home() {
             View all collections <ArrowRight size={16} />
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-6">
-          {CATEGORIES.map((c) => {
-            const p = PRODUCTS.find((p) => p.category === c.id)!;
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">
+          {visibleCollections().map((c) => {
+            const copy = collectionCopy(c);
             return (
               <Link
                 key={c.id}
-                to="/shop"
-                search={{ category: c.id, q: "", sort: "featured" }}
+                to="/collections/$slug"
+                params={{ slug: c.slug }}
+                search={{ q: "", sort: "featured" }}
                 className="group"
               >
                 <div className="overflow-hidden bg-secondary">
-                  <img
-                    src={p.image}
-                    alt={c.name + " illustrative example"}
-                    loading="lazy"
-                    className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
+                  {c.image ? (
+                    <img
+                      src={c.image}
+                      alt={copy.imageAlt ?? copy.title}
+                      loading="lazy"
+                      className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex aspect-[4/5] items-center justify-center bg-teal-deep p-4 text-center text-primary-foreground">
+                      <div className="w-full border border-gold/50 px-2 py-8">
+                        <p className="eyebrow text-gold">Coming soon</p>
+                        <p className="mt-2 font-serif text-2xl">Original art</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <h3 className="mt-3 flex items-center justify-between gap-2 text-xl">
-                  {c.name}
+                  {copy.title}
                   <ArrowRight size={14} />
                 </h3>
               </Link>

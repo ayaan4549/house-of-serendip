@@ -1,0 +1,165 @@
+import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
+import { CATEGORIES, type Product } from "@/data/products";
+import {
+  browseCatalogue,
+  type CatalogueFilters,
+  type CatalogueSort,
+} from "@/modules/catalogue/catalogue";
+import { ProductCard } from "./product-card";
+
+type Props = {
+  products: readonly Product[];
+  filters: CatalogueFilters;
+  update: (changes: Partial<CatalogueFilters>) => void;
+  fixedCategory?: boolean;
+  upcoming?: boolean;
+};
+export function CatalogueResults({
+  products,
+  filters,
+  update,
+  fixedCategory = false,
+  upcoming = false,
+}: Props) {
+  const [draft, setDraft] = useState(filters.q);
+  useEffect(() => setDraft(filters.q), [filters.q]);
+  const visible = browseCatalogue(filters, products);
+  function clear() {
+    setDraft("");
+    update({
+      q: "",
+      sort: "featured",
+      material: "",
+      ...(fixedCategory ? {} : { category: "all" }),
+    });
+  }
+  const materialOptions = [
+    ...new Set(
+      products
+        .filter((p) => filters.category === "all" || p.category === filters.category)
+        .flatMap((p) => p.materials),
+    ),
+  ].sort();
+  return (
+    <>
+      <div
+        className={
+          "mt-8 grid gap-4 border-y py-5 md:items-end " +
+          (fixedCategory ? "md:grid-cols-[1fr_auto_auto]" : "md:grid-cols-[1fr_auto_auto_auto]")
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({ q: draft.trim().slice(0, 100) });
+          }}
+        >
+          <label htmlFor="catalogue-search" className="mb-1 block text-sm font-medium">
+            Search products
+          </label>
+          <div className="flex">
+            <input
+              id="catalogue-search"
+              maxLength={100}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Search by name or material"
+              className="min-w-0 flex-1 border bg-card px-3 py-3"
+            />
+            <button aria-label="Search" className="bg-primary px-4 text-primary-foreground">
+              <Search size={20} />
+            </button>
+          </div>
+        </form>
+        {!fixedCategory && (
+          <div>
+            <label htmlFor="category" className="mb-1 block text-sm font-medium">
+              Category
+            </label>
+            <select
+              id="category"
+              value={filters.category}
+              onChange={(e) =>
+                update({ category: e.target.value as CatalogueFilters["category"], material: "" })
+              }
+              className="w-full border bg-card px-3 py-3"
+            >
+              <option value="all">All collections</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div>
+          <label htmlFor="material" className="mb-1 block text-sm font-medium">
+            Material
+          </label>
+          <select
+            id="material"
+            disabled={!materialOptions.length}
+            value={filters.material ?? ""}
+            onChange={(e) => update({ material: e.target.value })}
+            className="w-full max-w-full border bg-card px-3 py-3"
+          >
+            <option value="">All materials</option>
+            {materialOptions.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="sort" className="mb-1 block text-sm font-medium">
+            Sort by
+          </label>
+          <select
+            id="sort"
+            value={filters.sort}
+            onChange={(e) => update({ sort: e.target.value as CatalogueSort })}
+            className="w-full border bg-card px-3 py-3"
+          >
+            <option value="featured">Featured</option>
+            <option value="price-low">Price: low to high</option>
+            <option value="price-high">Price: high to low</option>
+            <option value="name">Name: A–Z</option>
+          </select>
+        </div>
+      </div>
+      <div className="mt-5 flex items-center justify-between gap-4">
+        <p role="status" className="text-sm text-muted-foreground">
+          {visible.length} {visible.length === 1 ? "piece" : "pieces"}
+          {filters.q ? " matching “" + filters.q + "”" : ""}
+        </p>
+        <button onClick={clear} className="text-sm underline underline-offset-4">
+          Clear filters
+        </button>
+      </div>
+      {visible.length ? (
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-7">
+          {visible.map((p) => (
+            <ProductCard key={p.slug} product={p} />
+          ))}
+        </div>
+      ) : (
+        <div className="my-8 border bg-card px-5 py-14 text-center">
+          <h3 className="text-3xl">{upcoming ? "Coming soon" : "No matching pieces"}</h3>
+          <p className="mx-auto mt-3 max-w-lg text-muted-foreground">
+            {upcoming
+              ? "No verified artworks are available. Original pieces will appear here only once their details and provenance are confirmed."
+              : "Try a different search or material."}
+          </p>
+          {!upcoming && (
+            <button onClick={clear} className="mt-4 underline">
+              Reset search and filters
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

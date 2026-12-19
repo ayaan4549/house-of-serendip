@@ -16,28 +16,8 @@ import clayPot from "@/assets/clay-pot.jpg";
 import baskets from "@/assets/baskets.jpg";
 import coconutUtensils from "@/assets/coconut-utensils.jpg";
 
-export const CATEGORIES = [
-  { id: "batik", name: "Batik", blurb: "Wax-resist dyed cloth, drawn and dipped by hand." },
-  { id: "handloom", name: "Handloom", blurb: "Cotton woven thread by thread on wooden looms." },
-  { id: "jewellery", name: "Jewellery", blurb: "Moonstone, brass and shell, shaped at the bench." },
-  {
-    id: "woodcraft",
-    name: "Woodcraft",
-    blurb: "Carved figures and masks with visible tool marks.",
-  },
-  {
-    id: "pottery",
-    name: "Pottery",
-    blurb: "Terracotta thrown on the wheel and fired in small kilns.",
-  },
-  {
-    id: "woven-home",
-    name: "Woven & Home",
-    blurb: "Palm-leaf weaving and coconut shell for everyday use.",
-  },
-] as const;
-
-export type CategoryId = (typeof CATEGORIES)[number]["id"];
+import { CATEGORIES, type CategoryId } from "@/modules/catalogue/collections";
+export { CATEGORIES, type CategoryId };
 
 export type Product = {
   mode: "demo";

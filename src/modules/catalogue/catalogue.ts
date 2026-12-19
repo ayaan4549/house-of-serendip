@@ -2,14 +2,27 @@ import { CATEGORIES, PRODUCTS, type CategoryId, type Product } from "@/data/prod
 
 export const SORTS = ["featured", "price-low", "price-high", "name"] as const;
 export type CatalogueSort = (typeof SORTS)[number];
-export type CatalogueFilters = { category: CategoryId | "all"; q: string; sort: CatalogueSort };
+export type CatalogueFilters = {
+  category: CategoryId | "all";
+  q: string;
+  sort: CatalogueSort;
+  material?: string;
+};
 export function parseFilters(
-  input: Record<string, unknown> & { category?: unknown; q?: unknown; sort?: unknown },
+  input: Record<string, unknown> & {
+    category?: unknown;
+    q?: unknown;
+    sort?: unknown;
+    material?: unknown;
+  },
 ): CatalogueFilters {
   return {
     category: CATEGORIES.some((c) => c.id === input.category)
       ? (input.category as CategoryId)
       : "all",
+    ...(typeof input.material === "string" && input.material.trim()
+      ? { material: input.material.trim().slice(0, 100) }
+      : {}),
     q: typeof input.q === "string" ? input.q.slice(0, 100).trim() : "",
     sort: SORTS.includes(input.sort as CatalogueSort) ? (input.sort as CatalogueSort) : "featured",
   };
@@ -27,6 +40,7 @@ export function browseCatalogue(
       .toLocaleLowerCase("en-GB");
     return (
       (filters.category === "all" || p.category === filters.category) &&
+      (!filters.material || p.materials.includes(filters.material)) &&
       query.every((term) => haystack.includes(term))
     );
   });

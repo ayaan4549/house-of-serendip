@@ -134,3 +134,23 @@ export function makeMoney(currency: Currency, minor: number): Money {
   if (!Number.isSafeInteger(minor)) throw new Error("Money requires integer minor units");
   return { currency, minor };
 }
+
+// Artwork-specific catalogue extension (future verified records, no stock writes).
+export type ArtworkEdition =
+  | { kind: "original-one-of-one"; editionSize: 1 }
+  | { kind: "limited-edition"; editionSize: number; editionNumber: number };
+export type ArtworkDetails = {
+  productId: Id;
+  artistId: Id;
+  medium: string;
+  support: "canvas" | "paper" | "board" | "other";
+  dimensionsMm: { width: number; height: number; depth?: number };
+  framing: "unframed" | "framed";
+  framedDimensionsMm?: { width: number; height: number; depth?: number };
+  edition: ArtworkEdition;
+  authenticityCertificate?: {
+    reference: string;
+    verification: "pending" | "verified";
+    privateDocumentId?: Id;
+  };
+};

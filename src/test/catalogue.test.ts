@@ -15,7 +15,8 @@ describe("public catalogue", () => {
   it("filters each valid category", () => {
     for (const c of CATEGORIES) {
       const result = browseCatalogue(parseFilters({ category: c.id }));
-      expect(result.length).toBeGreaterThan(0);
+      if (c.id === "hand-painted-art") expect(result).toEqual([]);
+      else expect(result.length).toBeGreaterThan(0);
       expect(result.every((p) => p.category === c.id)).toBe(true);
     }
   });

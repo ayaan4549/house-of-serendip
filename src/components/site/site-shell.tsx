@@ -1,15 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, Search, UserRound, X } from "lucide-react";
+import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { visibleCollections, collectionCopy } from "@/modules/catalogue/collections";
+
 const nav = [
-  { to: "/shop", label: "Collections" },
   { to: "/artisans", label: "Our artisans" },
   { to: "/about", label: "Our story" },
   { to: "/wholesale", label: "Trade" },
 ] as const;
 export function SiteShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const collections = visibleCollections();
   return (
     <>
       <a
@@ -37,11 +40,54 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">
+            <div
+              className="relative"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setCollectionsOpen(false);
+              }}
+            >
+              <button
+                aria-expanded={collectionsOpen}
+                aria-controls="desktop-collections"
+                type="button"
+                onClick={() => setCollectionsOpen((v) => !v)}
+                className="flex items-center gap-1 py-3 text-sm hover:text-gold-deep"
+              >
+                Collections <ChevronDown size={15} />
+              </button>
+              {collectionsOpen && (
+                <div
+                  id="desktop-collections"
+                  className="absolute left-0 top-full z-30 grid min-w-60 gap-1 border bg-card p-3 shadow-lg"
+                >
+                  <Link
+                    to="/shop"
+                    search={{ category: "all", q: "", sort: "featured" }}
+                    onClick={() => setCollectionsOpen(false)}
+                    className="border-b px-3 py-2 font-medium"
+                  >
+                    All collections
+                  </Link>
+                  {collections.map((c) => (
+                    <Link
+                      key={c.id}
+                      to="/collections/$slug"
+                      params={{ slug: c.slug }}
+                      search={{ q: "", sort: "featured" }}
+                      onClick={() => setCollectionsOpen(false)}
+                      className="px-3 py-2 text-sm hover:bg-secondary"
+                    >
+                      {collectionCopy(c).title}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
             {nav.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                search={item.to === "/shop" ? { category: "all", q: "", sort: "featured" } : {}}
+
                 className="text-sm hover:text-gold-deep"
                 activeProps={{ className: "font-semibold underline underline-offset-8" }}
               >
@@ -83,11 +129,32 @@ export function SiteShell({ children }: { children: ReactNode }) {
             aria-label="Mobile navigation"
             className="grid border-t px-5 py-3 lg:hidden"
           >
+            <Link
+              to="/shop"
+              search={{ category: "all", q: "", sort: "featured" }}
+              onClick={() => setOpen(false)}
+              className="border-b py-3 font-semibold"
+            >
+              All collections
+            </Link>
+            <div className="grid gap-1 border-b pb-3 pt-2 pl-3">
+              {collections.map((c) => (
+                <Link
+                  key={c.id}
+                  to="/collections/$slug"
+                  params={{ slug: c.slug }}
+                  search={{ q: "", sort: "featured" }}
+                  onClick={() => setOpen(false)}
+                  className="py-2 text-sm"
+                >
+                  {collectionCopy(c).title}
+                </Link>
+              ))}
+            </div>
             {nav.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
-                search={item.to === "/shop" ? { category: "all", q: "", sort: "featured" } : {}}
                 onClick={() => setOpen(false)}
                 className="border-b py-3"
               >
@@ -118,6 +185,16 @@ export function SiteShell({ children }: { children: ReactNode }) {
               <Link to="/shop" search={{ category: "all", q: "", sort: "featured" }}>
                 Collections
               </Link>
+              {collections.map((c) => (
+                <Link
+                  key={c.id}
+                  to="/collections/$slug"
+                  params={{ slug: c.slug }}
+                  search={{ q: "", sort: "featured" }}
+                >
+                  {collectionCopy(c).title}
+                </Link>
+              ))}
               <Link to="/artisans">Our artisans</Link>
               <Link to="/about">Mission & values</Link>
             </div>

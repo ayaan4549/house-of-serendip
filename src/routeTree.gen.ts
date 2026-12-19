@@ -18,6 +18,7 @@ import { Route as ArtisansRouteImport } from './routes/artisans'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as PartnershipsRouteImport } from './routes/partnerships'
 import { Route as WholesaleRouteImport } from './routes/wholesale'
+import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 
@@ -66,6 +67,11 @@ const WholesaleRoute = WholesaleRouteImport.update({
   path: '/wholesale',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
+  id: '/collections/$slug',
+  path: '/collections/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/shop/',
   path: '/shop/',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop/': typeof ShopIndexRoute
 }
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop': typeof ShopIndexRoute
 }
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/wholesale': typeof WholesaleRoute
+  '/collections/$slug': typeof CollectionsSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop/': typeof ShopIndexRoute
 }
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/partnerships'
     | '/wholesale'
+    | '/collections/$slug'
     | '/shop/$slug'
     | '/shop/'
   fileRoutesByTo: FileRoutesByTo
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/partnerships'
     | '/wholesale'
+    | '/collections/$slug'
     | '/shop/$slug'
     | '/shop'
   id:
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/partnerships'
     | '/wholesale'
+    | '/collections/$slug'
     | '/shop/$slug'
     | '/shop/'
   fileRoutesById: FileRoutesById
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   PartnershipsRoute: typeof PartnershipsRoute
   WholesaleRoute: typeof WholesaleRoute
+  CollectionsSlugRoute: typeof CollectionsSlugRoute
   ShopSlugRoute: typeof ShopSlugRoute
   ShopIndexRoute: typeof ShopIndexRoute
 }
@@ -238,6 +251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WholesaleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collections/$slug': {
+      id: '/collections/$slug'
+      path: '/collections/$slug'
+      fullPath: '/collections/$slug'
+      preLoaderRoute: typeof CollectionsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shop/': {
       id: '/shop/'
       path: '/shop'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   PartnershipsRoute: PartnershipsRoute,
   WholesaleRoute: WholesaleRoute,
+  CollectionsSlugRoute: CollectionsSlugRoute,
   ShopSlugRoute: ShopSlugRoute,
   ShopIndexRoute: ShopIndexRoute,
 }
