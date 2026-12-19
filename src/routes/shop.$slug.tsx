@@ -43,10 +43,11 @@ function ProductNotFound() {
 }
 
 function ProductError({ error }: ErrorComponentProps) {
+  console.error(error);
   return (
     <div className="mx-auto max-w-2xl px-5 py-24 text-center">
       <h1 className="text-4xl">This page didn't load</h1>
-      <p className="mt-2 text-muted-foreground">{error instanceof Error ? error.message : "Please try again."}</p>
+      <p className="mt-2 text-muted-foreground">Please try again.</p>
     </div>
   );
 }

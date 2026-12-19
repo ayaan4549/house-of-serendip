@@ -1,23 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
-});
+export const Route = createFileRoute("/")({ component: Index });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+// A local staging placeholder, replacing the provider-hosted starter graphic.
+// The complete homepage is a separate, later development stage.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <main className="flex min-h-screen items-center justify-center bg-background px-5 py-12">
+      <div className="max-w-lg text-center">
+        <p className="eyebrow text-gold-deep">Development preview</p>
+        <h1 className="mt-4 text-4xl text-primary md:text-5xl">House of Serendip</h1>
+        <p className="mt-4 text-muted-foreground">The showcase is in development. No orders or payments are accepted.</p>
+        <Link to="/shop/$slug" params={{ slug: "batik-elephant-parade-wall-hanging" }} className="mt-6 inline-block text-primary underline underline-offset-4">
+          View a recovered showcase example
+        </Link>
+      </div>
+    </main>
   );
 }

@@ -9,8 +9,7 @@ type ServerEntry = {
 
 let serverEntry: ServerEntry | undefined;
 
-// Cache the loaded module, not the pending import: on Workers a promise shared across
-// requests never settles if the request that created it is cancelled.
+// Cache the loaded module, not a request-specific pending import.
 async function getServerEntry(): Promise<ServerEntry> {
   if (serverEntry) return serverEntry;
   const m = await import("@tanstack/react-start/server-entry");
@@ -44,21 +43,27 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-// Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
-// CompressionStream) or set content-encoding here or in a server route: the body gets encoded
-// twice and renders garbled.
+// Keep staging pages out of search results and apply baseline response security even to errors.
+function withStagingHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Robots-Tag", "noindex, nofollow");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "DENY");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return withStagingHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return new Response(renderErrorPage(), {
+      return withStagingHeaders(new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      }));
     }
   },
 };
