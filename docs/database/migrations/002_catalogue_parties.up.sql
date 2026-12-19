@@ -1,6 +1,6 @@
--- REVIEW ONLY: not executed by app startup or deploy. Dedicated empty staging schema only.
+-- REVIEW ONLY: revised unexecuted Stage 4A baseline; dedicated empty staging schema only.
 CREATE TABLE artisan_profiles (
-  organisation_id CHAR(36) PRIMARY KEY, display_name VARCHAR(180) NOT NULL, country CHAR(2) NOT NULL DEFAULT 'LK', verification_status VARCHAR(24) NOT NULL, FOREIGN KEY(organisation_id) REFERENCES organisations(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+  organisation_id CHAR(36) PRIMARY KEY, display_name VARCHAR(180) NOT NULL, country CHAR(2) NOT NULL DEFAULT 'LK', verification_status VARCHAR(24) NOT NULL, legal_name VARCHAR(180), trading_name VARCHAR(180), brand_name VARCHAR(180), district VARCHAR(100), preferred_language ENUM('en','si','ta') NOT NULL DEFAULT 'en', private_contact JSON, business_registration_ref VARCHAR(120), capabilities TEXT, story TEXT, attribution_consent_at DATETIME(6), FOREIGN KEY(organisation_id) REFERENCES organisations(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE customer_profiles (
@@ -32,7 +32,7 @@ CREATE TABLE collection_translations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE products (
-  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, collection_id CHAR(36) NOT NULL, slug VARCHAR(160) NOT NULL UNIQUE, status ENUM('draft','review','published','archived') NOT NULL DEFAULT 'draft', mode ENUM('demo','verified') NOT NULL DEFAULT 'demo', FOREIGN KEY(artisan_id) REFERENCES artisan_profiles(organisation_id), FOREIGN KEY(collection_id) REFERENCES collections(id), UNIQUE(artisan_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, collection_id CHAR(36) NOT NULL, slug VARCHAR(160) NOT NULL UNIQUE, status ENUM('draft','submitted','under-review','changes-requested','approved','rejected','awaiting-stock','published','unpublished','archived') NOT NULL DEFAULT 'draft', mode ENUM('demo','verified') NOT NULL DEFAULT 'demo', FOREIGN KEY(artisan_id) REFERENCES artisan_profiles(organisation_id), FOREIGN KEY(collection_id) REFERENCES collections(id), UNIQUE(artisan_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE product_translations (
@@ -40,7 +40,7 @@ CREATE TABLE product_translations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE variants (
-  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, product_id CHAR(36) NOT NULL, sku VARCHAR(100) NOT NULL UNIQUE, attributes JSON NOT NULL, FOREIGN KEY(artisan_id,product_id) REFERENCES products(artisan_id,id), UNIQUE(artisan_id,id), UNIQUE(product_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, product_id CHAR(36) NOT NULL, sku VARCHAR(100) NOT NULL UNIQUE, attributes JSON NOT NULL, weight_g BIGINT UNSIGNED, length_mm INT UNSIGNED, width_mm INT UNSIGNED, height_mm INT UNSIGNED, FOREIGN KEY(artisan_id,product_id) REFERENCES products(artisan_id,id), UNIQUE(artisan_id,id), UNIQUE(product_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE product_media (
@@ -60,5 +60,33 @@ CREATE TABLE trade_price_access (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE prices (
-  id CHAR(36) PRIMARY KEY, variant_id CHAR(36) NOT NULL, price_list_id CHAR(36) NOT NULL, currency CHAR(3) NOT NULL, amount_minor BIGINT NOT NULL CHECK(amount_minor>=0), min_quantity INT UNSIGNED NOT NULL CHECK(min_quantity>0), valid_from DATETIME(6) NOT NULL, valid_until DATETIME(6), FOREIGN KEY(variant_id) REFERENCES variants(id), FOREIGN KEY(price_list_id,currency) REFERENCES price_lists(id,currency), UNIQUE(variant_id,price_list_id,min_quantity,valid_from), CHECK(valid_until IS NULL OR valid_until>valid_from), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+  id CHAR(36) PRIMARY KEY, variant_id CHAR(36) NOT NULL, price_list_id CHAR(36) NOT NULL, currency CHAR(3) NOT NULL, amount_minor BIGINT NOT NULL CHECK(amount_minor>=0), status ENUM('draft','approved','retired') NOT NULL DEFAULT 'draft', approved_by CHAR(36), approved_at DATETIME(6), FOREIGN KEY(approved_by) REFERENCES accounts(id), min_quantity INT UNSIGNED NOT NULL CHECK(min_quantity>0), valid_from DATETIME(6) NOT NULL, valid_until DATETIME(6), FOREIGN KEY(variant_id) REFERENCES variants(id), FOREIGN KEY(price_list_id,currency) REFERENCES price_lists(id,currency), UNIQUE(variant_id,price_list_id,min_quantity,valid_from), CHECK(valid_until IS NULL OR valid_until>valid_from), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_applications (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, revision INT UNSIGNED NOT NULL, status ENUM('draft','submitted','under-review','additional-information','verified','approved','rejected','suspended','archived') NOT NULL DEFAULT 'draft', application_snapshot JSON NOT NULL, submitted_at DATETIME(6), FOREIGN KEY(artisan_id) REFERENCES artisan_profiles(organisation_id), UNIQUE(artisan_id,id), UNIQUE(artisan_id,revision), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_verification_documents (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, application_id CHAR(36) NOT NULL, media_id CHAR(36) NOT NULL, document_kind VARCHAR(60) NOT NULL, verification_status ENUM('pending','verified','rejected') NOT NULL, retention_until DATE, FOREIGN KEY(artisan_id,application_id) REFERENCES supplier_applications(artisan_id,id), FOREIGN KEY(artisan_id,media_id) REFERENCES media_assets(organisation_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_application_events (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, application_id CHAR(36) NOT NULL, actor_id CHAR(36) NOT NULL, previous_status VARCHAR(32), next_status VARCHAR(32) NOT NULL, reason TEXT, FOREIGN KEY(artisan_id,application_id) REFERENCES supplier_applications(artisan_id,id), FOREIGN KEY(actor_id) REFERENCES accounts(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_product_submissions (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, product_id CHAR(36) NOT NULL, variant_id CHAR(36) NOT NULL, revision INT UNSIGNED NOT NULL, proposed_minor BIGINT NOT NULL CHECK(proposed_minor>=0), currency CHAR(3) NOT NULL, declared_quantity INT UNSIGNED NOT NULL, proposed_details JSON NOT NULL, status ENUM('draft','submitted','under-review','changes-requested','approved','rejected') NOT NULL DEFAULT 'draft', FOREIGN KEY(artisan_id,product_id) REFERENCES products(artisan_id,id), FOREIGN KEY(artisan_id,variant_id) REFERENCES variants(artisan_id,id), FOREIGN KEY(product_id,variant_id) REFERENCES variants(product_id,id), UNIQUE(artisan_id,id), UNIQUE(variant_id,revision), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE product_approval_events (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, submission_id CHAR(36) NOT NULL, actor_id CHAR(36) NOT NULL, decision VARCHAR(32) NOT NULL, reason TEXT, FOREIGN KEY(artisan_id,submission_id) REFERENCES supplier_product_submissions(artisan_id,id), FOREIGN KEY(actor_id) REFERENCES accounts(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_payment_profiles (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, encrypted_details VARBINARY(4096) NOT NULL, key_version INT UNSIGNED NOT NULL, verification_status VARCHAR(24) NOT NULL, FOREIGN KEY(artisan_id) REFERENCES artisan_profiles(organisation_id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_private_costs (
+  id CHAR(36) PRIMARY KEY, artisan_id CHAR(36) NOT NULL, variant_id CHAR(36) NOT NULL, cost_minor BIGINT NOT NULL CHECK(cost_minor>=0), currency CHAR(3) NOT NULL, FOREIGN KEY(artisan_id,variant_id) REFERENCES variants(artisan_id,id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

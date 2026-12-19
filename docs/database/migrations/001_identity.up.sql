@@ -1,4 +1,4 @@
--- REVIEW ONLY: not executed by app startup or deploy. Dedicated empty staging schema only.
+-- REVIEW ONLY: revised unexecuted Stage 4A baseline; dedicated empty staging schema only.
 CREATE TABLE schema_migrations (
   version VARCHAR(40) PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -45,4 +45,16 @@ CREATE TABLE audit_events (
 
 CREATE TABLE idempotency_keys (
   organisation_id CHAR(36) NOT NULL, operation VARCHAR(64) NOT NULL, operation_key VARCHAR(128) NOT NULL, request_hash BINARY(32) NOT NULL, response_reference CHAR(36), PRIMARY KEY(organisation_id,operation,operation_key), FOREIGN KEY(organisation_id) REFERENCES organisations(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mfa_credentials (
+  id CHAR(36) PRIMARY KEY, account_id CHAR(36) NOT NULL, credential_kind ENUM('totp','webauthn') NOT NULL, encrypted_secret VARBINARY(2048), public_credential JSON, verified_at DATETIME(6), revoked_at DATETIME(6), FOREIGN KEY(account_id) REFERENCES accounts(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE mfa_recovery_codes (
+  code_hash BINARY(32) PRIMARY KEY, account_id CHAR(36) NOT NULL, consumed_at DATETIME(6), FOREIGN KEY(account_id) REFERENCES accounts(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE system_settings (
+  setting_key VARCHAR(80) PRIMARY KEY, setting_value JSON NOT NULL, updated_by CHAR(36) NOT NULL, FOREIGN KEY(updated_by) REFERENCES accounts(id), created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

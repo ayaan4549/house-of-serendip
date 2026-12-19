@@ -1,5 +1,8 @@
--- REVIEW ONLY: not executed by app startup or deploy. Dedicated empty staging schema only.
+-- REVIEW ONLY: revised unexecuted Stage 4A baseline; dedicated empty staging schema only.
 -- Destructive to these tables: empty/synthetic only; never real history. Export first, stop writes.
+DROP TABLE system_settings;
+DROP TABLE mfa_recovery_codes;
+DROP TABLE mfa_credentials;
 DROP TABLE idempotency_keys;
 DROP TABLE audit_events;
 DROP TABLE auth_throttles;
