@@ -1,0 +1,150 @@
+import { Link } from "@tanstack/react-router";
+import { Menu, Search, UserRound, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
+const nav = [
+  { to: "/shop", label: "Collections" },
+  { to: "/artisans", label: "Our artisans" },
+  { to: "/about", label: "Our story" },
+  { to: "/wholesale", label: "Trade" },
+] as const;
+export function SiteShell({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card focus:p-4"
+      >
+        Skip to content
+      </a>
+      <div className="bg-teal-deep px-4 py-2 text-center text-xs tracking-wide text-primary-foreground">
+        Development preview · Illustrative collections · No orders or payments
+      </div>
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
+          <Link
+            to="/"
+            className="shrink-0 text-primary"
+            onClick={() => setOpen(false)}
+            aria-label="House of Serendip home"
+          >
+            <span className="block font-serif text-2xl leading-none sm:text-3xl">
+              House of Serendip
+            </span>
+            <span className="mt-1 block text-[0.58rem] tracking-[.24em] uppercase">
+              Crafted in Sri Lanka
+            </span>
+          </Link>
+          <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">
+            {nav.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                search={item.to === "/shop" ? { category: "all", q: "", sort: "featured" } : {}}
+                className="text-sm hover:text-gold-deep"
+                activeProps={{ className: "font-semibold underline underline-offset-8" }}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/shop"
+              search={{ category: "all", q: "", sort: "featured" }}
+              aria-label="Search collections"
+              className="flex size-10 items-center justify-center"
+            >
+              <Search size={20} />
+            </Link>
+            <Link
+              to="/account"
+              aria-label="Customer account"
+              className="hidden size-10 items-center justify-center sm:flex"
+            >
+              <UserRound size={20} />
+            </Link>
+            <button
+              type="button"
+              className="flex size-11 items-center justify-center lg:hidden"
+              aria-expanded={open}
+              aria-controls="mobile-navigation"
+              aria-label={open ? "Close menu" : "Open menu"}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+        {open && (
+          <nav
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            className="grid border-t px-5 py-3 lg:hidden"
+          >
+            {nav.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                search={item.to === "/shop" ? { category: "all", q: "", sort: "featured" } : {}}
+                onClick={() => setOpen(false)}
+                className="border-b py-3"
+              >
+                {item.label}
+              </Link>
+            ))}
+            <Link to="/account" onClick={() => setOpen(false)} className="py-3">
+              Customer account
+            </Link>
+          </nav>
+        )}
+      </header>
+      <div id="main-content">{children}</div>
+      <footer className="bg-teal-deep text-primary-foreground">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
+          <div>
+            <Link to="/" className="font-serif text-3xl">
+              House of Serendip
+            </Link>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
+              Connecting the craft traditions of Sri Lanka with homes and businesses across the UK
+              and Europe.
+            </p>
+          </div>
+          <div>
+            <h2 className="mb-4 font-sans text-sm font-semibold">Discover</h2>
+            <div className="grid gap-3 text-sm">
+              <Link to="/shop" search={{ category: "all", q: "", sort: "featured" }}>
+                Collections
+              </Link>
+              <Link to="/artisans">Our artisans</Link>
+              <Link to="/about">Mission & values</Link>
+            </div>
+          </div>
+          <div>
+            <h2 className="mb-4 font-sans text-sm font-semibold">Work with us</h2>
+            <div className="grid gap-3 text-sm">
+              <Link to="/wholesale">Wholesale & trade</Link>
+              <Link to="/artisan" search={{ lang: "en" }}>
+                Artisan portal
+              </Link>
+              <Link to="/partnerships">Institutional partnerships</Link>
+            </div>
+          </div>
+          <div>
+            <h2 className="mb-4 font-sans text-sm font-semibold">Customer care</h2>
+            <div className="grid gap-3 text-sm">
+              <Link to="/help">Help centre</Link>
+              <Link to="/account">My account</Link>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-primary-foreground/20 px-5 py-5 text-center text-xs text-primary-foreground/80">
+          © 2026 House of Serendip · All pictured products and makers are illustrative. Commercial
+          services are not open.
+        </div>
+      </footer>
+    </>
+  );
+}

@@ -1,0 +1,37 @@
+# Shared platform architecture — ADR 003 (Stage 3, proposed storage)
+
+## Decision and boundaries
+
+Keep TanStack Start/React + Nitro Node server, same GitHub repository and Hostinger staging. Public, account, trade, artisan and admin routes share the root shell/design system. No database or identity service provisioned, no paid services. All current catalogue data is demo; no stock, orders, payments, settlements, personal data collection or admin operations are exposed.
+
+- `src/modules/catalogue`: read-only public projection and search/filter repository contract; current adapter wraps recovered fixtures, not trusted transactional pricing.
+- `src/modules/commerce/model.ts`: shared TypeScript contracts for identity, catalogue, prices, lots, reservations, consignments, order lines, allocations and settlement. IDs will be generated server-side. These contracts are not database constraints.
+- `src/modules/artisan`: language dictionaries (en/si/ta); translate complete workflows and have human review before release. Public artisan examples are not maker accounts.
+- `/account`, `/wholesale`, `/artisan`, `/admin`: stable entry routes. Admin shows unavailable, no data; no fake sign-in, applications or authorization claims. Add authenticated nested routes and server handlers in later stages.
+- Keep existing cart logic for Stage 5; no browser basket or order submission exposed in Stage 3. Commercial capabilities fail closed, all false.
+
+## Relational schema proposal (not SQL)
+
+All tables include immutable IDs, timestamps, record mode (demo/verified), appropriate unique keys, FKs and indexes. Domain model names are contracts; final schema and migrations require separate approval.
+
+| Domain      | Tables & relationships                                                                                                                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity    | accounts, organisations, organisation_memberships, roles, permissions, sessions; artisan_profiles, trade_profiles, buyer_profiles, addresses, verification/approval events                                                 |
+| Content     | categories, products (artisan owner, category), variants (unique SKU), media, provenance evidence, consent revisions, translations (entity/locale), content revisions; public projection only published, consented records |
+| Pricing     | price_lists, versioned prices (variant/channel/currency/min quantity/effective time), trade list membership, exchange rate snapshots; no wholesale terms in public payload                                                 |
+| Consignment | agreement_versions, signatures, consignments, inbound shipments, received lines, QC, media, locations, inventory_lots (variant, owner, consignment and location), immutable inventory_movements and reservations           |
+| Commerce    | baskets, basket_lines, orders, order_lines, stock allocations by lot, tax and shipping quotes, payment intents/events (disabled), fulfilments, shipment tracking/events, returns, refunds and credits                      |
+| Settlement  | commission_schedule_versions, sale_allocations (order line and lot), signed maker ledger, deductions and reversals (original references), statements, settlement batches, payout reconciliation (disabled)                 |
+| Operations  | notifications, support tickets, audit events, idempotency keys, transactional outbox, backup/restore records                                                                                                               |
+
+## Invariants and access
+
+Account role and organisation scope obtained from server-side verified session; never trust IDs, roles, prices or totals provided by browser. Scope every query to authenticated principal/organisation; public DTO is whitelist; maker sees own lots/settlements, trade buyer sees only assigned lists and own orders, warehouse sees operational stock not finance/role changes. Finance approval separated from warehouse and maker. Audit privileged changes with actor, object, outcome, timestamp and correlation ID, redact secrets. Deny by default, verify scope on both reads/writes; database grants least privilege; MySQL has no native PostgreSQL-style RLS so server ownership enforcement and adversarial tests are mandatory. No credentials in browser bundle or public GitHub.
+Stock: signed/typed movements with positive integer quantities and explicit source/destination states; derive balance per lot, lock allocated rows in consistent order within transaction, reject negative quantity/double allocation, expire reservations idempotently. Consignment title stays with artisan under agreed contract until genuine sale; location and owner distinct. Snapshot issued order lines/tax/price/currency/commission terms; do not edit issued history; reverse through linked entries. Money integer minor units in DB BIGINT, bounded safe integer on conversion; currency explicit, exchange rational/decimal with provider/time snapshot, rounding/tax policies approved before commerce. Settlement allocations and deductions individually traceable; unique operation IDs and append-only reversals. No genuine settlements or payments by default.
+
+## Hosting decision: MySQL candidate, pending account verification and approval
+
+Official Hostinger docs: https://www.hostinger.com/support/connecting-a-hostinger-mysql-database-to-a-node-js-application/ and https://www.hostinger.com/support/which-databases-and-data-tools-are-supported-at-hostinger/ confirm native MySQL for Node web apps; wizard supplies server-side DATABASE_URL, local 127.0.0.1:3306. Existing Business plan runs Node 24/Nitro. Choose transactional MySQL/InnoDB with a maintained Node driver (e.g. mysql2) and documented migrations, no driver added until storage approval. No external Supabase/Postgres is required. No public DB network access; secrets via hPanel not .env in Git. Bounded connection pool, timeout, transaction isolation, appropriate indexes, foreign keys and unique idempotency keys; verify exact engine/version, grants, CHECK enforcement, connections and server limits in isolated setup before DDL. Remote access remains disabled; if necessary use IP restriction, not wildcards.
+Before Stage 4: verify available MySQL database capacity, size/connections, backup retention and export, isolated restore and storage recovery, separate staging/production databases, credential rotation and connection-pool viability; get owner approval before creating anything. Use dedicated app-bound credentials, migrations by authorized owner, ideally distinct narrower runtime grants; if provider cannot support required privilege separation document and stop. No production credentials/records. Test concurrent reservation, idempotency, cross-tenant access and rollback before further commerce. DB provision, connectivity, restoration and runtime auth are **not tested** by Stage 3.
+
+Account evidence (2026-12-19): this exact staging app's Databases screen lists **Hostinger MySQL — Included in your plan**, with Create and Assign from plan options. No database connected; no creation attempted. Quotas, backups and isolated restoration remain Stage 4 preflight.

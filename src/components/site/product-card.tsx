@@ -1,14 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { ShoppingBag } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { categoryName, type Product } from "@/data/products";
 import { formatGBP } from "@/lib/cart";
 import { ShowcaseBadge } from "./bits";
-import { useCart } from "./cart-context";
 
 export function ProductCard({ product }: { product: Product }) {
-  const { add } = useCart();
   return (
     <article className="group flex flex-col" data-testid="product-card">
       <Link
@@ -25,25 +20,18 @@ export function ProductCard({ product }: { product: Product }) {
         <ShowcaseBadge className="absolute left-2 top-2" />
       </Link>
       <div className="mt-3 flex flex-1 flex-col">
-        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">{categoryName(product.category)}</p>
+        <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
+          {categoryName(product.category)}
+        </p>
         <h3 className="mt-1 text-xl leading-tight">
           <Link to="/shop/$slug" params={{ slug: product.slug }} className="hover:text-primary">
             {product.name}
           </Link>
         </h3>
-        <p className="mt-1 text-base font-medium">{formatGBP(product.pricePence)}</p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-3 w-full"
-          aria-label={`Add ${product.name} to basket`}
-          onClick={() => {
-            add(product.slug);
-            toast.success(`${product.name} added to your demo basket`);
-          }}
-        >
-          <ShoppingBag aria-hidden="true" /> Add to basket
-        </Button>
+        <p className="mt-1 text-base font-medium">
+          {formatGBP(product.pricePence)}{" "}
+          <span className="text-xs font-normal text-muted-foreground">illustrative price</span>
+        </p>
       </div>
     </article>
   );

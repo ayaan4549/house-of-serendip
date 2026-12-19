@@ -20,14 +20,27 @@ export const CATEGORIES = [
   { id: "batik", name: "Batik", blurb: "Wax-resist dyed cloth, drawn and dipped by hand." },
   { id: "handloom", name: "Handloom", blurb: "Cotton woven thread by thread on wooden looms." },
   { id: "jewellery", name: "Jewellery", blurb: "Moonstone, brass and shell, shaped at the bench." },
-  { id: "woodcraft", name: "Woodcraft", blurb: "Carved figures and masks with visible tool marks." },
-  { id: "pottery", name: "Pottery", blurb: "Terracotta thrown on the wheel and fired in small kilns." },
-  { id: "woven-home", name: "Woven & Home", blurb: "Palm-leaf weaving and coconut shell for everyday use." },
+  {
+    id: "woodcraft",
+    name: "Woodcraft",
+    blurb: "Carved figures and masks with visible tool marks.",
+  },
+  {
+    id: "pottery",
+    name: "Pottery",
+    blurb: "Terracotta thrown on the wheel and fired in small kilns.",
+  },
+  {
+    id: "woven-home",
+    name: "Woven & Home",
+    blurb: "Palm-leaf weaving and coconut shell for everyday use.",
+  },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
 
 export type Product = {
+  mode: "demo";
   slug: string;
   name: string;
   category: CategoryId;
@@ -42,7 +55,7 @@ export type Product = {
   featured?: boolean;
 };
 
-export const PRODUCTS: Product[] = [
+const DEMO_PRODUCTS: Omit<Product, "mode">[] = [
   {
     slug: "batik-elephant-parade-wall-hanging",
     name: "Elephant Parade Batik Wall Hanging",
@@ -82,7 +95,8 @@ export const PRODUCTS: Product[] = [
       "An easy, generous cut made for warm days, with motifs waxed and dyed by hand before the cloth is cut and sewn.",
     materials: ["Cotton cloth", "Wax-resist dyes"],
     makerId: "batik-studio",
-    variation: "Each kaftan is cut from its own length of cloth, so motifs sit differently on every dress.",
+    variation:
+      "Each kaftan is cut from its own length of cloth, so motifs sit differently on every dress.",
   },
   {
     slug: "batik-moonstone-sandakada-pahana-wall-art",
@@ -266,6 +280,8 @@ export const PRODUCTS: Product[] = [
     variation: "Every shell has its own curve, thickness and markings.",
   },
 ];
+
+export const PRODUCTS: Product[] = DEMO_PRODUCTS.map((p) => ({ ...p, mode: "demo" }));
 
 export function getProduct(slug: string): Product | undefined {
   return PRODUCTS.find((p) => p.slug === slug);

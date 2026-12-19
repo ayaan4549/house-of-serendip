@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { SiteShell } from "@/components/site/site-shell";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -75,10 +76,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "House of Serendip" },
-      { name: "description", content: "House of Serendip development showcase. No orders or payments." },
+      {
+        name: "description",
+        content: "House of Serendip development showcase. No orders or payments.",
+      },
       { name: "author", content: "House of Serendip" },
       { property: "og:title", content: "House of Serendip" },
-      { property: "og:description", content: "House of Serendip development showcase. No orders or payments." },
+      {
+        property: "og:description",
+        content: "House of Serendip development showcase. No orders or payments.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "robots", content: "noindex, nofollow" },
@@ -117,7 +124,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <SiteShell>
+        <Outlet />
+      </SiteShell>
     </QueryClientProvider>
   );
 }

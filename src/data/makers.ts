@@ -4,6 +4,7 @@ import makerWood from "@/assets/maker-wood.jpg";
 
 // Illustrative maker profiles. None of these describe a real person or partner.
 export type Maker = {
+  mode: "demo";
   id: string;
   title: string;
   craft: string;
@@ -12,7 +13,7 @@ export type Maker = {
   image?: string;
 };
 
-export const MAKERS: Maker[] = [
+const DEMO_MAKERS: Omit<Maker, "mode">[] = [
   {
     id: "batik-studio",
     title: "A batik studio",
@@ -53,8 +54,7 @@ export const MAKERS: Maker[] = [
     title: "A potter's wheel",
     craft: "Pottery",
     region: "Illustrative setting: a family pottery",
-    story:
-      "An example of a potter throwing terracotta on the wheel and firing in small batches.",
+    story: "An example of a potter throwing terracotta on the wheel and firing in small batches.",
   },
   {
     id: "weaver",
@@ -65,6 +65,8 @@ export const MAKERS: Maker[] = [
       "An example of the weavers and coconut-shell craftspeople we hope to feature, making useful things for the home.",
   },
 ];
+
+export const MAKERS: Maker[] = DEMO_MAKERS.map((m) => ({ ...m, mode: "demo" }));
 
 export function getMaker(id: string): Maker | undefined {
   return MAKERS.find((m) => m.id === id);

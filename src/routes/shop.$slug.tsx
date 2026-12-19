@@ -1,12 +1,13 @@
 import { createFileRoute, Link, notFound, type ErrorComponentProps } from "@tanstack/react-router";
 import { ShowcaseBadge, Notice } from "@/components/site/bits";
-import { categoryName, DELIVERY_TARGET, getProduct } from "@/data/products";
+import { categoryName, DELIVERY_TARGET } from "@/data/products";
+import { publicCatalogue } from "@/modules/catalogue/repository";
 import { getMaker } from "@/data/makers";
 import { formatGBP } from "@/lib/cart";
 
 export const Route = createFileRoute("/shop/$slug")({
-  loader: ({ params }) => {
-    const product = getProduct(params.slug);
+  loader: async ({ params }) => {
+    const product = await publicCatalogue.bySlug(params.slug);
     if (!product) throw notFound();
     return { product };
   },
@@ -35,8 +36,12 @@ function ProductNotFound() {
   return (
     <div className="mx-auto max-w-2xl px-5 py-24 text-center">
       <h1 className="text-4xl">We couldn't find that piece</h1>
-      <Link to="/" className="mt-6 inline-block text-primary underline underline-offset-4">
-        Back to home
+      <Link
+        to="/shop"
+        search={{ category: "all", q: "", sort: "featured" }}
+        className="mt-6 inline-block text-primary underline underline-offset-4"
+      >
+        Back to collections
       </Link>
     </div>
   );
@@ -56,8 +61,15 @@ function ProductPage() {
   const { product } = Route.useLoaderData();
   const maker = getMaker(product.makerId);
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-10 md:grid-cols-2 md:px-8 md:py-16">
-      <div className="relative overflow-hidden rounded-lg bg-secondary">
+    <main className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-10 md:grid-cols-2 md:px-8 md:py-16">
+      <Link
+        to="/shop"
+        search={{ category: "all", q: "", sort: "featured" }}
+        className="text-sm underline underline-offset-4 md:col-span-2"
+      >
+        ← Back to collections
+      </Link>
+      <div className="relative overflow-hidden rounded-lg bg-secondary self-start">
         <img
           src={product.image}
           alt={`${product.name} — illustrative image`}
@@ -69,7 +81,10 @@ function ProductPage() {
       <div className="min-w-0">
         <p className="eyebrow text-gold-deep">{categoryName(product.category)}</p>
         <h1 className="mt-3 text-4xl leading-tight md:text-5xl">{product.name}</h1>
-        <p className="mt-3 text-2xl font-medium">{formatGBP(product.pricePence)}</p>
+        <p className="mt-3 text-2xl font-medium">
+          {formatGBP(product.pricePence)}{" "}
+          <span className="text-sm font-normal text-muted-foreground">illustrative price</span>
+        </p>
         <p className="mt-5 leading-relaxed text-muted-foreground">{product.description}</p>
 
         <Notice title="Showcase example — not for sale yet" className="mt-6">
@@ -101,6 +116,6 @@ function ProductPage() {
           {DELIVERY_TARGET}. This is our target for a future service, not available today.
         </p>
       </div>
-    </div>
+    </main>
   );
 }
