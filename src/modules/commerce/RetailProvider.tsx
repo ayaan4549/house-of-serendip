@@ -1,3 +1,4 @@
+import { syncFinance } from "@/modules/finance/finance";
 import { releaseMedia } from "@/modules/media/local-files";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { initialRetail, type RetailState } from "./retail";
@@ -13,7 +14,7 @@ export function RetailProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialRetail);
   const current = useRef(state);
   function update(fn: (state: RetailState) => RetailState) {
-    const next = fn(current.current);
+    const next = syncFinance(fn(current.current));
     // Revoke removed local video URLs, including reset. No media goes to the server.
     const active = new Set(
       next.workspace.submissions.flatMap((p) => p.media?.map((a) => a.src) ?? []),

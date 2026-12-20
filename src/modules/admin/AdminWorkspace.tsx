@@ -3,6 +3,7 @@ import { ProductMediaForm, ProductMediaPanel } from "@/modules/media/MediaWorksp
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { validatePortalShipment } from "@/modules/artisan/portal";
 import { SupplierAdminExtras } from "@/modules/artisan/PortalWorkspace";
+import { FinanceWorkspace } from "@/modules/finance/FinanceWorkspace";
 import { TradeAdmin } from "@/modules/trade/TradeWorkspace";
 import { RetailAdmin } from "@/modules/commerce/RetailViews";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -50,6 +51,7 @@ const tabs = [
   ["Customers", Users],
   ["Orders", ClipboardList],
   ["Wholesale", Building2],
+  ["Finance & settlements", Wallet],
   ["Content & media", Image],
   ["Staff & audit", ShieldCheck],
 ] as const;
@@ -130,7 +132,7 @@ export function AdminWorkspace() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const filtered = rows(data, query);
-  const allowed = role === "admin";
+  const allowed = role === "admin" || (role === "finance" && tab === "Finance & settlements");
   // Demo actions only; integrated state is shared in memory and resets on refresh.
   function run(command: Command) {
     try {
@@ -220,7 +222,12 @@ export function AdminWorkspace() {
                 onChange={(e) => {
                   setRole(e.target.value as StaffRole);
                   setMessage("");
-                  go("Staff & audit");
+                  go(
+                    e.target.value === "finance" ||
+                      (e.target.value === "admin" && tab === "Finance & settlements")
+                      ? "Finance & settlements"
+                      : "Staff & audit",
+                  );
                 }}
               >
                 {[
@@ -1002,6 +1009,7 @@ export function AdminWorkspace() {
               )}
               {(tab === "Customers" || tab === "Orders") && <RetailAdmin tab={tab} role={role} />}
               {tab === "Wholesale" && <TradeAdmin role={role} />}
+              {tab === "Finance & settlements" && <FinanceWorkspace role={role} />}
             </>
           )}
           {tab === "Staff & audit" && (
@@ -1016,7 +1024,7 @@ export function AdminWorkspace() {
                     ["Admin", "Approval, publication, pricing and audit"],
                     ["Supplier review", "Submission preparation only"],
                     ["Operations / warehouse", "Future dispatch and stock scopes"],
-                    ["Finance", "Future financial review"],
+                    ["Finance", "Prepare and record independently approved demo entries"],
                     ["Content", "Future moderation scope"],
                     ["Supplier", "Own-record projection only"],
                   ].map(([r, d]) => (

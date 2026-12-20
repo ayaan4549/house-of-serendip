@@ -1,3 +1,4 @@
+import { SupplierFinanceStatement } from "@/modules/finance/SupplierStatement";
 import { ProductMediaForm, ProductMediaPanel } from "@/modules/media/MediaWorkspace";
 import { useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
@@ -116,7 +117,15 @@ export function PortalWorkspace({
     });
   }
   const productName = (pid: string) => view?.products.find((p) => p.id === pid)?.name ?? pid;
-  const months = [...new Set(view?.sales.map((s) => s.month) ?? [])].sort().reverse();
+  const months = [
+    ...new Set([
+      now().slice(0, 7),
+      ...(view?.sales.map((s) => s.month) ?? []),
+      ...state.finance.entries.filter((e) => e.supplier?.id === id).map((e) => e.at.slice(0, 7)),
+    ]),
+  ]
+    .sort()
+    .reverse();
   const displayMonth = months.includes(month) ? month : (months[0] ?? now().slice(0, 7));
   function download() {
     if (!view) return;
@@ -518,6 +527,13 @@ export function PortalWorkspace({
       )}
       {tab === "finance" && view && (
         <>
+          <SupplierFinanceStatement
+            supplierId={id}
+            lang={lang}
+            month={displayMonth}
+            setMonth={setMonth}
+            months={months}
+          />
           <Section title={t("finance")}>
             <p className="text-sm">{t("financeNote")}</p>
             <p>
@@ -556,7 +572,11 @@ export function PortalWorkspace({
                 </article>
               ))}
             <button onClick={download} className={primary}>
-              {t("download")}
+              {lang === "en"
+                ? "Download sales activity CSV"
+                : lang === "si"
+                  ? "විකුණුම් CSV බාගන්න"
+                  : "விற்பனை CSV பதிவிறக்குக"}
             </button>
           </Section>
         </>

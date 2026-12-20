@@ -124,9 +124,9 @@ const words = {
   pendingEarnings: ["Pending earnings basis", "අපේක්ෂිත ආදායම් පදනම", "நிலுவை வருமான அடிப்படை"],
   confirmedEarnings: ["Confirmed earnings basis", "තහවුරු කළ ආදායම් පදනම", "உறுதி வருமான அடிப்படை"],
   financeNote: [
-    "Illustrative earnings only, not a payable statement. Purchase arrangements do not accrue consignment sales earnings. No settlement has been paid.",
-    "ආදර්ශ ආදායම පමණි; ගෙවිය යුතු ප්‍රකාශයක් නොවේ. මිලදී ගැනීම් සඳහා භාර භාණ්ඩ විකුණුම් ආදායම එකතු නොවේ. ගෙවීමක් සිදු කර නැත.",
-    "மாதிரி வருமானம் மட்டும்; செலுத்த வேண்டிய அறிக்கை அல்ல. கொள்முதலுக்கு ஒப்படைப்பு விற்பனை வருமானம் சேராது. பணம் செலுத்தப்படவில்லை.",
+    "Sales activity illustration only. See the monthly ledger for actual demonstration accruals, adjustments and settlement records. Purchase arrangements do not earn a second payment on sale.",
+    "මෙය විකුණුම් ක්‍රියාකාරකම් පිළිබඳ ආදර්ශයකි. ආදර්ශ ආදායම්, ගැලපීම් සහ පියවීම් සඳහා මාසික ලේඛනය බලන්න. මිලදී ගත් භාණ්ඩ විකුණන විට දෙවන ගෙවීමක් නැත.",
+    "விற்பனைச் செயல்பாட்டு மாதிரி மட்டும். மாதாந்திர பதிவேட்டில் மாதிரி வருமானம், சரிசெய்தல்கள் மற்றும் தீர்வுகளைப் பார்க்கவும். கொள்முதல் பொருட்கள் விற்கும்போது இரண்டாவது கொடுப்பனவு இல்லை.",
   ],
   month: ["Statement month", "ප්‍රකාශන මාසය", "அறிக்கை மாதம்"],
   download: [
@@ -135,9 +135,9 @@ const words = {
     "மாதிரி CSV அறிக்கையைப் பதிவிறக்குக",
   ],
   noSettlement: [
-    "Settlement status: not posted / not paid",
-    "පියවීම: සටහන් කර නැත / ගෙවා නැත",
-    "தீர்வு நிலை: பதிவு இல்லை / செலுத்தவில்லை",
+    "No real payments. See demonstration monthly statements.",
+    "සැබෑ ගෙවීම් නැත. ආදර්ශ මාසික ප්‍රකාශන බලන්න.",
+    "உண்மையான கொடுப்பனவுகள் இல்லை. மாதிரி மாதாந்திர அறிக்கையைப் பார்க்கவும்.",
   ],
   support: ["Ask admin for help", "පරිපාලක සහාය ඉල්ලන්න", "நிர்வாக உதவி கோருக"],
   reply: ["Admin response recorded", "පරිපාලක ප්‍රතිචාරය සටහන් කර ඇත", "நிர்வாக பதில் பதிவானது"],

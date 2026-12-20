@@ -1,3 +1,6 @@
+import { emptyFinance, type FinanceData } from "@/modules/finance/types";
+import { costSlots } from "@/modules/finance/cost-snapshot";
+import { recordOrderFinance, syncFinance } from "@/modules/finance/finance";
 import { sessionProduct } from "@/modules/media/catalogue";
 // Synthetic, in-memory retail domain. No payment, PII, persistence or authentication.
 import { getProduct, type Product } from "@/data/products";
@@ -53,11 +56,21 @@ export type RetailLine = {
   refunded: number;
   requested: number;
   refundableUnits: number[];
-  landedUnitMinor?: number; // trade snapshot in order currency
+  landedUnitMinor?: number; // indicative price quote cost per unit
+  costId: string;
+  costSlots: number[];
+  costUnits: number[]; // exact historical distributed cost in order currency
 };
 export type RetailOrder = {
   id: string;
-  trade?: { quoteId: string; currency: "GBP" | "EUR"; po: string; terms: number; country: string };
+  trade?: {
+    quoteId: string;
+    currency: "GBP" | "EUR";
+    po: string;
+    terms: number;
+    country: string;
+    fxBps: number;
+  };
   requestId: string;
   customerId: string;
   status: OrderStatus;
@@ -84,6 +97,7 @@ export type RetailState = {
   revision: number;
   portal: PortalData;
   trade: TradeData;
+  finance: FinanceData;
 };
 export function initialRetail(workspace = demoWorkspace()): RetailState {
   return {
@@ -103,6 +117,7 @@ export function initialRetail(workspace = demoWorkspace()): RetailState {
     accountId: "",
     revision: 0,
     trade: { buyers: [], quotes: [], policies: {}, rules: {} },
+    finance: emptyFinance(),
     portal: { applications: {}, details: {}, acceptances: [], messages: [], sampleLoaded: false },
   };
 }
@@ -528,6 +543,15 @@ export function reserveQuotedOrder(
         refunded: 0,
         requested: 0,
         refundableUnits,
+        ...costSlots(
+          state,
+          workspace.operations,
+          lot,
+          currentPrice!,
+          quantity,
+          input.trade?.fxBps ?? 10000,
+          lines.filter((l) => l.lotId === lot.id).flatMap((l) => l.costSlots),
+        ),
         ...(item.landedUnitMinor === undefined ? {} : { landedUnitMinor: item.landedUnitMinor }),
       };
       workspace = move(workspace, lot.id, "available", "reserved", quantity, "Order " + id, at);
@@ -579,7 +603,9 @@ export function manageOrder(
   at: string,
 ): RetailState {
   check(role === "admin", "Permission denied.");
+  state = syncFinance(state);
   const next = structuredClone(state);
+  const previous = state.orders.find((x) => x.id === id);
   const o = next.orders.find((x) => x.id === id);
   check(o, "Unknown order.");
   const l = "lineId" in action ? o.lines.find((x) => x.id === action.lineId) : undefined;
@@ -646,7 +672,7 @@ export function manageOrder(
   reconcileStatus(o);
   o.events.push({ at, summary });
   next.workspace = audit(next.workspace, action.kind, id, at);
-  return next;
+  return recordOrderFinance(next, previous!, o, action, at);
 }
 export function requestReturn(
   state: RetailState,

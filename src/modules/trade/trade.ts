@@ -1,3 +1,4 @@
+import { demoCustomerCollected } from "@/modules/finance/finance";
 import { sessionProducts, sessionProduct } from "@/modules/media/catalogue";
 // Stage 7: synthetic trade rules. No authentication, real credit, tax determination or payments.
 import { PRODUCTS } from "@/data/products";
@@ -544,11 +545,20 @@ export function quoteTotals(q: TradeQuote) {
     cost: sum(q.lines.map((l) => l.costMinor * l.quantity)),
   };
 }
-export function tradeOutstanding(o: RetailOrder) {
-  return o.status === "cancelled" ? 0 : o.gross - sum(o.lines.map((l) => l.refunded));
+export function tradeOutstanding(o: RetailOrder, state?: RetailState) {
+  return o.status === "cancelled"
+    ? 0
+    : Math.max(
+        0,
+        o.gross -
+          sum(o.lines.map((l) => l.refunded)) -
+          (state ? demoCustomerCollected(state, o.id) : 0),
+      );
 }
 export function buyerBalance(s: RetailState, id: string) {
-  return sum(s.orders.filter((o) => o.trade && o.customerId === id).map(tradeOutstanding));
+  return sum(
+    s.orders.filter((o) => o.trade && o.customerId === id).map((o) => tradeOutstanding(o, s)),
+  );
 }
 export function allocateQuote(
   s: RetailState,
@@ -617,6 +627,7 @@ export function allocateQuote(
         po: q.po,
         terms: q.terms,
         country: b.country,
+        fxBps: policy.fxBps,
       },
     },
     at,
@@ -731,7 +742,7 @@ export function tradeProjection(s: RetailState, id: string) {
         shippingMinor: o.shippingMinor,
         gross: o.gross,
         tax: o.tax,
-        balance: tradeOutstanding(o),
+        balance: tradeOutstanding(o, s),
         tracking: [...o.tracking],
         lines: o.lines.map((l) => ({
           id: l.id,

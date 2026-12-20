@@ -952,7 +952,8 @@ export function TradeAdmin({ role }: { role: StaffRole }) {
               0,
             );
             const cost = lines.reduce(
-              (n, l) => n + (l.landedUnitMinor ?? 0) * (l.dispatched - l.returned),
+              (n, l) =>
+                n + l.costUnits.slice(l.returned, l.dispatched).reduce((total, x) => total + x, 0),
               0,
             );
             return (
@@ -967,7 +968,7 @@ export function TradeAdmin({ role }: { role: StaffRole }) {
                 <Total label="Illustrative gross profit" amount={net - cost} currency={c} />
                 <Total
                   label="Unpaid demonstration balance"
-                  amount={os.reduce((n, o) => n + tradeOutstanding(o), 0)}
+                  amount={os.reduce((n, o) => n + tradeOutstanding(o, state), 0)}
                   currency={c}
                 />
               </section>
@@ -978,6 +979,7 @@ export function TradeAdmin({ role }: { role: StaffRole }) {
             <TradeOrderAdmin
               key={o.id}
               order={o}
+              state={state}
               act={(a) => run((s) => manageOrder(s, role, o.id, a, now()))}
             />
           ))}
@@ -1076,7 +1078,15 @@ export function TradeAdmin({ role }: { role: StaffRole }) {
     </div>
   );
 }
-function TradeOrderAdmin({ order: o, act }: { order: RetailOrder; act: (a: OrderAction) => void }) {
+function TradeOrderAdmin({
+  order: o,
+  act,
+  state,
+}: {
+  order: RetailOrder;
+  act: (a: OrderAction) => void;
+  state: RetailState;
+}) {
   const c = o.trade!.currency;
   const [doc, setDoc] = useState("Pro forma");
   return (
@@ -1088,7 +1098,11 @@ function TradeOrderAdmin({ order: o, act }: { order: RetailOrder; act: (a: Order
         {o.addressId} · {o.trade!.terms} day simulated terms
       </p>
       <Total label="Order value" amount={o.gross} currency={c} />
-      <Total label="Unpaid demonstration balance" amount={tradeOutstanding(o)} currency={c} />
+      <Total
+        label="Unpaid demonstration balance"
+        amount={tradeOutstanding(o, state)}
+        currency={c}
+      />
       <div className="flex flex-wrap gap-2">
         {o.status === "pending" && (
           <button className={primary} onClick={() => act({ kind: "confirm" })}>
