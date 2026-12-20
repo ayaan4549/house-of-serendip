@@ -252,6 +252,7 @@ export function portalProjection(s: RetailState, id: string) {
   const products = base.products.map((x) => ({
     ...x,
     details: s.portal.details[x.id] ? { ...s.portal.details[x.id] } : undefined,
+    media: s.workspace.submissions.find((p) => p.id === x.id)?.media?.map((a) => ({ ...a })),
   }));
   const sales = s.orders.flatMap((o) =>
     o.lines
@@ -383,6 +384,10 @@ export function validatePortalShipment(s: RetailState, command: Command) {
     )
   )
     throw new Error("Supplier must accept the approved agreement before shipment.");
-  if (s.portal.details[product.id]?.edition === "original" && (!line.unique || line.quantity !== 1))
+  if (
+    (s.portal.details[product.id]?.edition === "original" ||
+      product.collection === "hand-painted-art") &&
+    (!line.unique || line.quantity !== 1)
+  )
     throw new Error("Original artwork requires a unique one-unit inventory line.");
 }

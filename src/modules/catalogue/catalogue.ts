@@ -35,7 +35,7 @@ export function browseCatalogue(
 ): Product[] {
   const query = filters.q.toLocaleLowerCase("en-GB").split(/\s+/).filter(Boolean);
   const result = products.filter((p) => {
-    const haystack = [p.name, p.short, p.category, ...p.materials]
+    const haystack = [p.name, p.short, p.category, p.makerBrand ?? "", ...p.materials]
       .join(" ")
       .toLocaleLowerCase("en-GB");
     return (

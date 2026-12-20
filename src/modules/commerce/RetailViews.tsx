@@ -1,7 +1,8 @@
+import { sessionProduct } from "@/modules/media/catalogue";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Heart, ShoppingBag } from "lucide-react";
-import { getProduct, type Product } from "@/data/products";
+import { type Product } from "@/data/products";
 import { formatGBP } from "@/lib/cart";
 import { useOptionalRetail, useRetail } from "./RetailProvider";
 import {
@@ -169,7 +170,19 @@ export function BasketPage() {
       ) : (
         <>
           {state.basket.map((l) => {
-            const p = getProduct(l.slug)!;
+            const p = sessionProduct(state, l.slug);
+            if (!p)
+              return (
+                <article key={l.slug} className={box}>
+                  <p>This listing is no longer available.</p>
+                  <button
+                    className={button}
+                    onClick={() => update((s) => setBasket(s, l.slug, 0, now()))}
+                  >
+                    Remove unavailable item
+                  </button>
+                </article>
+              );
             const o = offer(state, l.slug);
             return (
               <article key={l.slug} className={box + " flex flex-wrap items-center gap-4"}>
@@ -351,7 +364,7 @@ export function CheckoutPage() {
                 {q.lines.map((l) => (
                   <li key={l.slug} className="flex justify-between gap-2">
                     <span>
-                      {getProduct(l.slug)?.name} × {l.quantity}
+                      {sessionProduct(state, l.slug)?.name} × {l.quantity}
                     </span>
                     <span>{price(l.base)}</span>
                   </li>
@@ -575,7 +588,7 @@ export function AccountPage() {
           <p>No saved showcase products.</p>
         ) : (
           state.wishlist.map((slug) => {
-            const p = getProduct(slug);
+            const p = sessionProduct(state, slug);
             return p ? (
               <div key={slug} className="flex justify-between gap-2">
                 <Link to="/shop/$slug" params={{ slug }} className="underline">

@@ -1,3 +1,5 @@
+import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
+import { submittedProducts } from "@/modules/media/catalogue";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { CATEGORIES, type Product } from "@/data/products";
@@ -22,9 +24,11 @@ export function CatalogueResults({
   fixedCategory = false,
   upcoming = false,
 }: Props) {
+  const demo = useOptionalRetail();
+  const combined = [...products, ...(demo ? submittedProducts(demo.state) : [])];
   const [draft, setDraft] = useState(filters.q);
   useEffect(() => setDraft(filters.q), [filters.q]);
-  const visible = browseCatalogue(filters, products);
+  const visible = browseCatalogue(filters, combined);
   function clear() {
     setDraft("");
     update({
@@ -36,7 +40,7 @@ export function CatalogueResults({
   }
   const materialOptions = [
     ...new Set(
-      products
+      combined
         .filter((p) => filters.category === "all" || p.category === filters.category)
         .flatMap((p) => p.materials),
     ),

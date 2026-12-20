@@ -1,3 +1,4 @@
+import { sessionProduct } from "@/modules/media/catalogue";
 // Synthetic, in-memory retail domain. No payment, PII, persistence or authentication.
 import { getProduct, type Product } from "@/data/products";
 import { getMaker } from "@/data/makers";
@@ -106,7 +107,7 @@ export function initialRetail(workspace = demoWorkspace()): RetailState {
   };
 }
 export const isUnique = (p: Product) =>
-  p.slug.includes("wall-art") || p.slug.includes("wall-hanging");
+  Boolean(p.unique) || p.slug.includes("wall-art") || p.slug.includes("wall-hanging");
 // Generate controlled fixture stock through the existing approval/import/receipt/pricing commands.
 // Never turn a public showcase item into genuine inventory.
 export function seedProduct(state: RetailState, slug: string, at: string): RetailState {
@@ -159,6 +160,22 @@ export function seedProduct(state: RetailState, slug: string, at: string): Retai
   const productId = workspace.submissions.at(-1)!.id;
   run({ type: "review", id: productId, decision: "approved" });
   run({ type: "supplierPrice", id: productId, amount: agreed });
+  workspace = prepareDemoStock(workspace, productId, quantity, net, isUnique(p), at);
+  run({ type: "publish", id: productId });
+  return { ...state, workspace, catalog: { ...state.catalog, [slug]: productId } };
+}
+// Used only by controlled, labelled demonstration examples; not a production receiving path.
+export function prepareDemoStock(
+  workspace: Workspace,
+  productId: string,
+  quantity: number,
+  net: number,
+  unique: boolean,
+  at: string,
+): Workspace {
+  const run = (cmd: Command) => {
+    workspace = applyCommand(workspace, "admin", cmd, at);
+  };
   run({
     type: "operation",
     command: {
@@ -180,7 +197,7 @@ export function seedProduct(state: RetailState, slug: string, at: string): Retai
       weight: quantity * 500,
       volume: quantity * 1000,
       commodityCode: "DEMO",
-      unique: isUnique(p),
+      unique,
     },
   });
   const lineId = workspace.operations.shipments.at(-1)!.lines[0]!.id;
@@ -254,11 +271,10 @@ export function seedProduct(state: RetailState, slug: string, at: string): Retai
       },
     });
   }
-  run({ type: "publish", id: productId });
-  return { ...state, workspace, catalog: { ...state.catalog, [slug]: productId } };
+  return workspace;
 }
 export function offer(state: RetailState, slug: string) {
-  const product = getProduct(slug);
+  const product = sessionProduct(state, slug);
   if (!product) return undefined;
   const productId = state.catalog[slug];
   if (!productId)
@@ -490,7 +506,7 @@ export function reserveQuotedOrder(
       const line: RetailLine = {
         id: id + "-" + (lines.length + 1),
         slug: item.slug,
-        title: getProduct(item.slug)!.name,
+        title: product.name,
         productId: pid,
         supplierId: lot.supplierId,
         lotId: lot.id,

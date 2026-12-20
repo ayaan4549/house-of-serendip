@@ -1,3 +1,4 @@
+import { sessionProduct } from "@/modules/media/catalogue";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { getProduct, PRODUCTS } from "@/data/products";
@@ -416,7 +417,7 @@ function TradeBuyer() {
                         <div className="flex gap-3 items-start">
                           <img
                             className="w-20 h-20 rounded object-cover shrink-0"
-                            src={getProduct(p.slug)!.image}
+                            src={sessionProduct(state, p.slug)!.image}
                             alt={p.title}
                           />
                           <div className="min-w-0">
@@ -439,8 +440,9 @@ function TradeBuyer() {
                             type="number"
                             min={0}
                             max={
-                              getProduct(p.slug)?.slug.includes("wall-art") ||
-                              getProduct(p.slug)?.slug.includes("wall-hanging")
+                              sessionProduct(state, p.slug)?.unique ||
+                              sessionProduct(state, p.slug)?.slug.includes("wall-art") ||
+                              sessionProduct(state, p.slug)?.slug.includes("wall-hanging")
                                 ? 1
                                 : 100
                             }
@@ -479,7 +481,7 @@ function TradeBuyer() {
                       ))
                     : q.requested.map((l) => (
                         <p key={l.slug}>
-                          {getProduct(l.slug)?.name} × {l.quantity}
+                          {sessionProduct(state, l.slug)?.name} × {l.quantity}
                         </p>
                       ))}
                   {q.totals && (

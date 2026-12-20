@@ -1,5 +1,6 @@
+import { sessionProducts, sessionProduct } from "@/modules/media/catalogue";
 // Stage 7: synthetic trade rules. No authentication, real credit, tax determination or payments.
-import { getProduct, PRODUCTS } from "@/data/products";
+import { PRODUCTS } from "@/data/products";
 import { approvedSellingPrices } from "@/modules/admin/operations";
 import type { StaffRole } from "@/modules/admin/model";
 import {
@@ -93,7 +94,7 @@ export type TradeData = {
   rules: Record<string, ProductRule>;
 };
 export function productRule(s: RetailState, slug: string): ProductRule {
-  const p = getProduct(slug);
+  const p = sessionProduct(s, slug);
   check(p, "Unknown product.");
   return (
     s.trade.rules[slug] ??
@@ -110,7 +111,7 @@ export function configureProductRule(
   at: string,
 ) {
   admin(role);
-  const p = getProduct(slug);
+  const p = sessionProduct(s, slug);
   check(p && !isUnique(p), "One-of-one rules cannot be changed.");
   check(
     integer(input.pack, 1, 100) &&
@@ -139,7 +140,7 @@ export function configureProductRule(
 }
 export function adminPriceList(s: RetailState, role: StaffRole) {
   admin(role);
-  return PRODUCTS.flatMap((p) => {
+  return sessionProducts(s).flatMap((p) => {
     const o = priceFor(s, p.slug);
     return o
       ? [
@@ -361,7 +362,7 @@ export function loadTradeCatalogue(s: RetailState, id: string, at: string): Reta
   return PRODUCTS.reduce((next, p) => seedProduct(next, p.slug, at), s);
 }
 function linePrice(s: RetailState, b: Buyer, policy: Policy, line: Requested): QuoteLine {
-  const p = getProduct(line.slug),
+  const p = sessionProduct(s, line.slug),
     offer = priceFor(s, line.slug);
   check(p && offer, "No published wholesale price for selected product.");
   const rule = productRule(s, p.slug),
@@ -399,7 +400,7 @@ function linePrice(s: RetailState, b: Buyer, policy: Policy, line: Requested): Q
 export function tradeCatalogue(s: RetailState, id: string) {
   const b = buyer(s, id, true),
     policy = countryPolicy(s, b.country);
-  return PRODUCTS.flatMap((p) => {
+  return sessionProducts(s).flatMap((p) => {
     const o = priceFor(s, p.slug);
     if (!o) return [];
     const rule = productRule(s, p.slug),
@@ -442,7 +443,7 @@ export function requestQuote(
     policy = countryPolicy(s, b.country);
   check(
     requested.length > 0 &&
-      requested.length <= PRODUCTS.length &&
+      requested.length <= sessionProducts(s).length &&
       new Set(requested.map((l) => l.slug)).size === requested.length,
     "Select distinct catalogue items.",
   );

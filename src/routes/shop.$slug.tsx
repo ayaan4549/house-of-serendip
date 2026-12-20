@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { isMediaSlug, sessionProduct, sessionProducts } from "@/modules/media/catalogue";
+import type { Product } from "@/data/products";
 import { createFileRoute, Link, notFound, type ErrorComponentProps } from "@tanstack/react-router";
 import { ShowcaseBadge, Notice } from "@/components/site/bits";
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
@@ -12,14 +15,14 @@ import { formatGBP } from "@/lib/cart";
 export const Route = createFileRoute("/shop/$slug")({
   loader: async ({ params }) => {
     const product = await publicCatalogue.bySlug(params.slug);
-    if (!product) throw notFound();
+    if (!product && !isMediaSlug(params.slug)) throw notFound();
     return { product };
   },
   head: ({ loaderData }) => {
-    const title = loaderData
+    const title = loaderData?.product
       ? `${loaderData.product.name} (Showcase example) — House of Serendip`
       : "Showcase example — House of Serendip";
-    const description = loaderData?.product.short ?? "A showcase example from House of Serendip.";
+    const description = loaderData?.product?.short ?? "A showcase example from House of Serendip.";
     return {
       meta: [
         { title },
@@ -62,9 +65,20 @@ function ProductError({ error }: ErrorComponentProps) {
 }
 
 function ProductPage() {
-  const { product } = Route.useLoaderData();
+  const { product: initial } = Route.useLoaderData();
+  const { slug } = Route.useParams();
+  const demo = useOptionalRetail();
+  const product = initial ?? (demo ? sessionProduct(demo.state, slug) : undefined);
+  return product ? <ProductDetail key={product.slug} product={product} /> : <ProductNotFound />;
+}
+function ProductDetail({ product }: { product: Product }) {
   const maker = getMaker(product.makerId);
   const demo = useOptionalRetail();
+  const [selected, setSelected] = useState(0);
+  const photos = product.gallery ?? [
+    { src: product.image, label: product.name + " — illustrative image" },
+  ];
+  const photo = photos[selected] ?? photos[0]!;
   const currentPrice = demo
     ? (offer(demo.state, product.slug)?.unitGross ?? product.pricePence)
     : product.pricePence;
@@ -77,18 +91,49 @@ function ProductPage() {
       >
         ← Back to collections
       </Link>
-      <div className="relative overflow-hidden rounded-lg bg-secondary self-start">
-        <img
-          src={product.image}
-          alt={`${product.name} — illustrative image`}
-          className="aspect-[4/5] w-full object-cover"
-          fetchPriority="high"
-        />
-        <ShowcaseBadge className="absolute left-3 top-3" />
+      <div className="self-start space-y-3 min-w-0">
+        <div className="relative overflow-hidden rounded-lg bg-secondary">
+          <img
+            src={photo.src}
+            alt={photo.label}
+            className="aspect-[4/5] w-full object-contain"
+            fetchPriority="high"
+          />
+          <ShowcaseBadge className="absolute left-3 top-3" />
+        </div>
+        {photos.length > 1 && (
+          <div className="grid grid-cols-4 gap-2">
+            {photos.map((a, i) => (
+              <button
+                key={i}
+                className={
+                  "border-2 rounded overflow-hidden " +
+                  (i === selected ? "border-primary" : "border-transparent")
+                }
+                aria-label={"View photo " + (i + 1)}
+                aria-pressed={i === selected}
+                onClick={() => setSelected(i)}
+              >
+                <img src={a.src} alt={a.label} className="aspect-square object-cover w-full" />
+              </button>
+            ))}
+          </div>
+        )}
+        {product.videos?.map((v, i) => (
+          <div key={i}>
+            <p className="text-xs text-muted-foreground mb-2">Illustrative craftsmanship video</p>
+            <video controls preload="metadata" src={v.src} className="w-full rounded-lg" />
+          </div>
+        ))}
       </div>
       <div className="min-w-0">
         <p className="eyebrow text-gold-deep">{categoryName(product.category)}</p>
         <h1 className="mt-3 text-4xl leading-tight md:text-5xl">{product.name}</h1>
+        {product.makerBrand && (
+          <p className="mt-2 font-medium text-muted-foreground">
+            {product.makerBrand} · {product.makerRegion} · Showcase example
+          </p>
+        )}
         <p className="mt-3 text-2xl font-medium">
           {formatGBP(currentPrice)}{" "}
           <span className="text-sm font-normal text-muted-foreground">illustrative price</span>
@@ -103,8 +148,9 @@ function ProductPage() {
         <ProductActions product={product} />
         <h2 className="mt-8 text-2xl">Product details</h2>
         <p className="mt-2 text-muted-foreground">
-          Standard illustrative variant · Exact size, finish and dimensions to be verified with a
-          real maker before sale.
+          {product.dimensions
+            ? product.dimensions + " · " + product.colours + " · Demonstration details"
+            : "Standard illustrative variant · Exact size, finish and dimensions to be verified with a real maker before sale."}
         </p>
         <h2 className="mt-8 text-2xl">Materials</h2>
         <ul className="mt-2 list-disc pl-5 text-muted-foreground">
@@ -116,6 +162,12 @@ function ProductPage() {
         <h2 className="mt-8 text-2xl">Handmade variations</h2>
         <p className="mt-2 text-muted-foreground">{product.variation}</p>
 
+        {product.makerStory && (
+          <>
+            <h2 className="mt-8 text-2xl">Maker story</h2>
+            <p className="mt-2 text-muted-foreground">{product.makerStory}</p>
+          </>
+        )}
         {maker ? (
           <>
             <h2 className="mt-8 text-2xl">Maker story</h2>
@@ -134,7 +186,8 @@ function ProductPage() {
       <section className="md:col-span-2">
         <h2 className="mb-5 text-3xl">Related pieces</h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-          {PRODUCTS.filter((p) => p.category === product.category && p.slug !== product.slug)
+          {(demo ? sessionProducts(demo.state) : PRODUCTS)
+            .filter((p) => p.category === product.category && p.slug !== product.slug)
             .slice(0, 3)
             .map((p) => (
               <ProductCard key={p.slug} product={p} />

@@ -1,3 +1,4 @@
+import { heroMedia, type MediaAsset } from "@/modules/media/types";
 import {
   applyOperation,
   approvedSellingPrices,
@@ -43,6 +44,8 @@ export type Submission = {
   wholesale?: Money;
   status: "review" | "approved" | "rejected" | "published";
   consent: boolean;
+  media?: MediaAsset[];
+  source?: "supplier" | "admin-assisted";
 };
 export type CollectionRecord = {
   id: string;
@@ -92,6 +95,7 @@ export type Command =
   | { type: "supplierPrice"; id: string; amount: Money }
   | { type: "sellingPrice"; id: string; retail: Money; wholesale: Money }
   | { type: "publish"; id: string }
+  | { type: "unpublish"; id: string }
   | { type: "collection"; record: CollectionRecord }
   | { type: "content"; record: ContentRecord };
 
@@ -293,13 +297,21 @@ export function applyCommand(
         p?.status === "approved" &&
           p.agreed &&
           p.consent &&
+          (p.media === undefined || Boolean(heroMedia(p.media))) &&
           next.suppliers.some((s) => s.id === p.supplierId && s.status === "approved") &&
           next.collections.some((c) => c.id === p.collection && c.status === "published"),
-        "Approval, consent, prices, verified supplier and published collection are required.",
+        "Approval, consent, approved main image (for media submissions), prices, verified supplier and published collection are required.",
       );
       p.retail = { currency: "GBP", minor: approved.retail.promoGrossMinor };
       p.wholesale = { currency: "GBP", minor: approved.wholesale.promoGrossMinor };
       p.status = "published";
+      target = p.id;
+      break;
+    }
+    case "unpublish": {
+      const p = next.submissions.find((x) => x.id === cmd.id);
+      requireRule(p?.status === "published", "Only published products may be withdrawn.");
+      p.status = "approved";
       target = p.id;
       break;
     }

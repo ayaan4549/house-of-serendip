@@ -33,6 +33,14 @@ export type Product = {
   makerId: string;
   variation: string;
   featured?: boolean;
+  unique?: boolean;
+  makerBrand?: string;
+  makerRegion?: string;
+  makerStory?: string;
+  dimensions?: string;
+  colours?: string;
+  gallery?: { src: string; label: string }[];
+  videos?: { src: string; label: string }[];
 };
 
 const DEMO_PRODUCTS: Omit<Product, "mode">[] = [

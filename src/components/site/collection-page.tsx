@@ -1,3 +1,5 @@
+import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
+import { submittedProducts } from "@/modules/media/catalogue";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { type Collection, collectionCopy } from "@/modules/catalogue/collections";
@@ -14,7 +16,10 @@ type Props = {
 };
 export function CollectionPage({ collection, products, makers, filters, update }: Props) {
   const copy = collectionCopy(collection);
-  const upcoming = collection.status === "upcoming";
+  const demo = useOptionalRetail();
+  const upcoming =
+    collection.status === "upcoming" &&
+    !(demo && submittedProducts(demo.state).some((p) => p.category === collection.id));
   return (
     <main>
       <nav

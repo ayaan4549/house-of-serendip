@@ -1,3 +1,4 @@
+import { releaseMedia } from "@/modules/media/local-files";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { initialRetail, type RetailState } from "./retail";
 import type { Workspace } from "@/modules/admin/model";
@@ -13,6 +14,15 @@ export function RetailProvider({ children }: { children: ReactNode }) {
   const current = useRef(state);
   function update(fn: (state: RetailState) => RetailState) {
     const next = fn(current.current);
+    // Revoke removed local video URLs, including reset. No media goes to the server.
+    const active = new Set(
+      next.workspace.submissions.flatMap((p) => p.media?.map((a) => a.src) ?? []),
+    );
+    releaseMedia(
+      current.current.workspace.submissions
+        .flatMap((p) => p.media ?? [])
+        .filter((a) => !active.has(a.src)),
+    );
     current.current = next;
     setState(next);
   }

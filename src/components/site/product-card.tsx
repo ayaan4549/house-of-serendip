@@ -32,6 +32,11 @@ export function ProductCard({ product }: { product: Product }) {
             {product.name}
           </Link>
         </h3>
+        {product.makerBrand && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {product.makerBrand} · Showcase example
+          </p>
+        )}
         <p className="mt-1 text-base font-medium">
           {formatGBP(current?.unitGross ?? product.pricePence)}{" "}
           <span className="text-xs font-normal text-muted-foreground">illustrative price</span>

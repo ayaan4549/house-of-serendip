@@ -1,3 +1,5 @@
+import { loadMediaReviewExample } from "@/modules/media/example";
+import { ProductMediaForm, ProductMediaPanel } from "@/modules/media/MediaWorkspace";
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { validatePortalShipment } from "@/modules/artisan/portal";
 import { SupplierAdminExtras } from "@/modules/artisan/PortalWorkspace";
@@ -291,6 +293,14 @@ export function AdminWorkspace() {
                       [
                         "Demo published",
                         data.submissions.filter((p) => p.status === "published").length,
+                        "Products",
+                      ],
+                      [
+                        "Media awaiting review",
+                        data.submissions.reduce(
+                          (n, p) => n + (p.media?.filter((a) => a.status === "review").length ?? 0),
+                          0,
+                        ),
                         "Products",
                       ],
                       [
@@ -614,6 +624,37 @@ export function AdminWorkspace() {
               {tab === "Products" && (
                 <>
                   <Panel title="Submission queue">
+                    {retail && (
+                      <div className="mb-4 rounded-md border bg-secondary/30 p-3 space-y-2">
+                        <p className="text-sm">
+                          Try a supplied product with test images, received demo stock and approved
+                          prices. Approve a main photograph, then publish it and view the
+                          storefront.
+                        </p>
+                        <button
+                          className={btn}
+                          onClick={() => {
+                            try {
+                              retail.update((current) => {
+                                const next = loadMediaReviewExample(
+                                  current,
+                                  new Date().toISOString(),
+                                );
+                                setSelected(next.workspace.submissions.at(-1)!.id);
+                                return next;
+                              });
+                              setMessage("Synthetic media review example is ready.");
+                              setError(false);
+                            } catch (e) {
+                              setMessage((e as Error).message);
+                              setError(true);
+                            }
+                          }}
+                        >
+                          Load media review example
+                        </button>
+                      </div>
+                    )}
                     <div className="space-y-3">
                       {filtered.products.map((p) => (
                         <button
@@ -625,6 +666,11 @@ export function AdminWorkspace() {
                             <strong>{p.name}</strong>
                             <small className="block text-muted-foreground">
                               {p.id} · {p.supplierId}
+                              {p.media
+                                ? " · " +
+                                  p.media.filter((a) => a.status === "review").length +
+                                  " media awaiting review"
+                                : ""}
                             </small>
                           </span>
                           <Status value={p.status} />
@@ -635,6 +681,14 @@ export function AdminWorkspace() {
                   {p && (
                     <Panel title={p.name}>
                       <SupplierAdminExtras supplierId={p.supplierId} productId={p.id} role={role} />
+                      {retail && (
+                        <ProductMediaPanel
+                          key={p.id}
+                          product={p}
+                          role={role}
+                          supplierId={p.supplierId}
+                        />
+                      )}
                       <p className="text-sm">
                         {p.id} · {p.collection} · {p.quantity} proposed units ·{" "}
                         <Status value={p.status} />
@@ -670,6 +724,14 @@ export function AdminWorkspace() {
                             Reject product
                           </button>
                         </div>
+                      )}
+                      {p.status === "published" && p.media && (
+                        <button
+                          className={btn}
+                          onClick={() => run({ type: "unpublish", id: p.id })}
+                        >
+                          Withdraw from demo storefront
+                        </button>
                       )}
                       {p.status === "approved" && (
                         <div className="space-y-4 mt-4">
@@ -711,82 +773,88 @@ export function AdminWorkspace() {
                           </button>
                           <p className="text-xs text-muted-foreground">
                             Simulated publication requires available stock, the latest final cost
-                            and approved channel prices. It never changes the storefront.
+                            and approved channel prices. Media submissions also require approved
+                            main photography. Published media submissions appear in the demo
+                            storefront in this session.
                           </p>
                         </div>
                       )}
                     </Panel>
                   )}
                   {tab === "Products" && (
-                    <Panel title="Record synthetic product submission">
-                      <form
-                        className="grid gap-3 sm:grid-cols-2"
-                        onSubmit={(e) => {
-                          const f = formData(e);
-                          run({
-                            type: "submit",
-                            product: {
-                              supplierId: str(f, "supplier"),
-                              name: str(f, "name"),
-                              collection: str(f, "collection"),
-                              quantity: Number(str(f, "quantity")),
-                              minimum: {
-                                currency: str(f, "currency") as Submission["minimum"]["currency"],
-                                minor: minor(f, "minimum"),
+                    <Panel title="Create product & media on behalf of supplier">
+                      {retail ? (
+                        <ProductMediaForm role={role} />
+                      ) : (
+                        <form
+                          className="grid gap-3 sm:grid-cols-2"
+                          onSubmit={(e) => {
+                            const f = formData(e);
+                            run({
+                              type: "submit",
+                              product: {
+                                supplierId: str(f, "supplier"),
+                                name: str(f, "name"),
+                                collection: str(f, "collection"),
+                                quantity: Number(str(f, "quantity")),
+                                minimum: {
+                                  currency: str(f, "currency") as Submission["minimum"]["currency"],
+                                  minor: minor(f, "minimum"),
+                                },
+                                consent: f.has("consent"),
                               },
-                              consent: f.has("consent"),
-                            },
-                          });
-                        }}
-                      >
-                        <Label label="Supplier">
-                          <select className={field} name="supplier">
-                            {data.suppliers
-                              .filter((s) => ["pending", "approved"].includes(s.status))
-                              .map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.brand}
+                            });
+                          }}
+                        >
+                          <Label label="Supplier">
+                            <select className={field} name="supplier">
+                              {data.suppliers
+                                .filter((s) => ["pending", "approved"].includes(s.status))
+                                .map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.brand}
+                                  </option>
+                                ))}
+                            </select>
+                          </Label>
+                          <Label label="Product name">
+                            <input required className={field} name="name" />
+                          </Label>
+                          <Label label="Collection">
+                            <select className={field} name="collection">
+                              {data.collections.map((c) => (
+                                <option value={c.id} key={c.id}>
+                                  {c.title}
                                 </option>
                               ))}
-                          </select>
-                        </Label>
-                        <Label label="Product name">
-                          <input required className={field} name="name" />
-                        </Label>
-                        <Label label="Collection">
-                          <select className={field} name="collection">
-                            {data.collections.map((c) => (
-                              <option value={c.id} key={c.id}>
-                                {c.title}
-                              </option>
-                            ))}
-                          </select>
-                        </Label>
-                        <Label label="Proposed quantity">
-                          <input
-                            required
-                            className={field}
-                            type="number"
-                            min="1"
-                            step="1"
-                            name="quantity"
-                          />
-                        </Label>
-                        <Label label="Supplier currency">
-                          <select name="currency" className={field}>
-                            {["LKR", "GBP", "USD", "EUR"].map((c) => (
-                              <option key={c}>{c}</option>
-                            ))}
-                          </select>
-                        </Label>
-                        <Label label="Supplier minimum">
-                          <input required className={field} inputMode="decimal" name="minimum" />
-                        </Label>
-                        <label className="flex gap-2 items-center text-sm">
-                          <input type="checkbox" name="consent" /> Synthetic media consent
-                        </label>
-                        <button className={primary}>Submit for review</button>
-                      </form>
+                            </select>
+                          </Label>
+                          <Label label="Proposed quantity">
+                            <input
+                              required
+                              className={field}
+                              type="number"
+                              min="1"
+                              step="1"
+                              name="quantity"
+                            />
+                          </Label>
+                          <Label label="Supplier currency">
+                            <select name="currency" className={field}>
+                              {["LKR", "GBP", "USD", "EUR"].map((c) => (
+                                <option key={c}>{c}</option>
+                              ))}
+                            </select>
+                          </Label>
+                          <Label label="Supplier minimum">
+                            <input required className={field} inputMode="decimal" name="minimum" />
+                          </Label>
+                          <label className="flex gap-2 items-center text-sm">
+                            <input type="checkbox" name="consent" /> Synthetic media consent
+                          </label>
+                          <button className={primary}>Submit for review</button>
+                        </form>
+                      )}
                     </Panel>
                   )}
                 </>

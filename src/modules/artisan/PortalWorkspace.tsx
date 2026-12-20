@@ -1,3 +1,4 @@
+import { ProductMediaForm, ProductMediaPanel } from "@/modules/media/MediaWorkspace";
 import { useState, type ReactNode, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useRetail, useOptionalRetail } from "@/modules/commerce/RetailProvider";
@@ -6,17 +7,15 @@ import {
   crafts,
   loadSupplierSamples,
   portalProjection,
-  propose,
   registerApplicant,
   sendMessage,
   type Craft,
   type Applicant,
-  type Details,
   type PortalMessage,
 } from "./portal";
 import { translate, statusText, type CopyKey } from "./portal-copy";
 import { artisanLocales, artisanCopy, type ArtisanLocale } from "./locales";
-import type { Currency, Money } from "@/modules/commerce/model";
+import type { Money } from "@/modules/commerce/model";
 import type { StaffRole } from "@/modules/admin/model";
 const btn =
     "min-h-11 rounded-md border px-3 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-40",
@@ -115,38 +114,6 @@ export function PortalWorkspace({
       setTab("profile");
       return n;
     });
-  }
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const d = {
-      description: text(f, "description"),
-      materials: text(f, "materials"),
-      colours: text(f, "colours"),
-      dimensions: text(f, "dimensions"),
-      variation: text(f, "variation"),
-      origin: text(f, "origin"),
-      story: text(f, "story"),
-      edition: text(f, "edition") as Details["edition"],
-      photo: f.has("photo"),
-      video: f.has("video"),
-    };
-    const v = text(f, "minimum");
-    const minor = /^\d{1,9}(\.\d{1,2})?$/.test(v) ? Math.round(Number(v) * 100) : NaN;
-    run((s) =>
-      propose(
-        s,
-        id,
-        {
-          name: text(f, "name"),
-          craft: text(f, "craft") as Craft,
-          quantity: Number(f.get("quantity")),
-          minimum: { currency: text(f, "currency") as Currency, minor },
-          details: d,
-        },
-        now(),
-      ),
-    );
   }
   const productName = (pid: string) => view?.products.find((p) => p.id === pid)?.name ?? pid;
   const months = [...new Set(view?.sales.map((s) => s.month) ?? [])].sort().reverse();
@@ -435,72 +402,7 @@ export function PortalWorkspace({
         <>
           <Section title={t("proposal")}>
             <p className="text-sm">{t("warning")}</p>
-            <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-              <Label label={t("productName")}>
-                <input name="name" required maxLength={80} className={field} />
-              </Label>
-              <Label label={t("craft")}>
-                <select name="craft" className={field}>
-                  {crafts.map((k) => (
-                    <option key={k} value={k}>
-                      {t(k)}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-              {(
-                [
-                  "description",
-                  "materials",
-                  "colours",
-                  "dimensions",
-                  "variation",
-                  "origin",
-                  "story",
-                ] as const
-              ).map((k) => (
-                <Label key={k} label={t(k)}>
-                  <input required name={k} maxLength={400} className={field} />
-                </Label>
-              ))}
-              <Label label={t("edition")}>
-                <select name="edition" className={field}>
-                  {(["standard", "original", "limited"] as const).map((k) => (
-                    <option key={k} value={k}>
-                      {t(k)}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-              <Label label={t("quantity")}>
-                <input
-                  type="number"
-                  min="1"
-                  max="100"
-                  name="quantity"
-                  defaultValue="1"
-                  className={field}
-                  required
-                />
-              </Label>
-              <Label label={t("minimum")}>
-                <input name="minimum" inputMode="decimal" className={field} required />
-              </Label>
-              <Label label={t("currency")}>
-                <select name="currency" className={field}>
-                  <option>LKR</option>
-                  <option>GBP</option>
-                  <option>USD</option>
-                </select>
-              </Label>
-              {(["photo", "video"] as const).map((k) => (
-                <label className="flex items-center gap-2" key={k}>
-                  <input type="checkbox" name={k} />
-                  {t(k)}
-                </label>
-              ))}
-              <button className={primary}>{t("submit")}</button>
-            </form>
+            <ProductMediaForm key={id} lang={lang} supplierId={id} role="supplier" />
           </Section>
           <Section title={t("products")}>
             {view.products.length ? (
@@ -516,6 +418,13 @@ export function PortalWorkspace({
                   <p>
                     {t("agreed")}: {p.agreed ? money(p.agreed) : t("notSet")}
                   </p>
+                  <ProductMediaPanel
+                    key={p.id}
+                    product={p}
+                    role="supplier"
+                    supplierId={id}
+                    lang={lang}
+                  />
                   {p.details && (
                     <p className="break-words">
                       {p.details.description} · {p.details.materials} · {p.details.dimensions} ·{" "}
