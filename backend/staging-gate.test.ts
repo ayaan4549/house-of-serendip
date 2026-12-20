@@ -26,3 +26,14 @@ test("protected health checks only the isolated same-host database, never sends 
  assert.equal((await stagingHealth(req("owner:"+password,host,"POST"),env,mock)).status,405);
  assert.equal((await stagingHealth(req("owner:"+password),env,async()=>new Response("not a DB"))).status,503);
 });
+
+test("managed Hostinger PocketBase health response uses code, not status",async()=>{
+ const auth=req("owner:"+password);
+ const healthy=await stagingHealth(auth,env,async()=>Response.json({message:"API is healthy.",code:200,data:{}}));
+ assert.equal(healthy.status,200);
+ assert.equal((await healthy.json()).database,"reachable");
+ for(const value of [{code:503},{code:200,status:503},{code:"200"},[],null,{}]){
+   assert.equal((await stagingHealth(auth,env,async()=>Response.json(value))).status,503);
+ }
+ assert.equal((await stagingHealth(auth,env,async()=>Response.json({code:200},{status:503}))).status,503);
+});

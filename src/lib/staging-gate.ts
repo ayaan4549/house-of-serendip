@@ -25,7 +25,16 @@ export async function stagingHealth(request:Request,env:StagingEnv=process.env,t
   let database="unavailable";
   try {
     const r=await transport(origin+"/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(4000)});
-    if(r.ok && (r.headers.get("content-type")??"").includes("application/json") && (await r.json() as {status?:number}).status===200)database="reachable";
+    if(r.ok && (r.headers.get("content-type")??"").includes("application/json")) {
+      const payload: unknown = await r.json();
+      if(payload && typeof payload === "object" && !Array.isArray(payload)) {
+        // Managed Hostinger PocketBase v0.40.4-h6 returns { code: 200, message, data }.
+        // Retain compatibility with upstream's documented status field, but reject conflicting codes.
+        const value=payload as {code?:unknown;status?:unknown};
+        const code=value.code ?? value.status;
+        if(code===200 && (value.code===undefined || value.code===200) && (value.status===undefined || value.status===200))database="reachable";
+      }
+    }
   } catch { /* No provider output, credentials or internal error exposed. */ }
   return Response.json({environment:"private staging",database,commerce:"disabled",payments:"disabled",email:"disabled"},{status:database==="reachable"?200:503});
 }
