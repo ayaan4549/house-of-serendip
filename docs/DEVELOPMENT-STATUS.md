@@ -32,11 +32,21 @@ Tests: 117/117 app tests, 29/29 backend tests, type check and production build p
 - Super Admin → System (owner): install database updates with one click (forward-only; never deletes data).
 - Verified: migration 007 installed on Hostinger MariaDB, showcase imported, price change visible on the public product page, then reverted.
 
+## Suppliers and supplier portal (built 20 Dec 2026; staging check pending)
+
+- `/artisan` is the real supplier portal whenever a database is attached (English, Sinhala, Tamil; wording flagged for native review). Without a database it still shows the original demonstration.
+- Suppliers register and sign in (password, no authenticator needed), manage their profile, upload identity/business documents (stored privately, viewable only by staff), send their application, read and accept agreements, submit products with private photos, and see agreed prices, stock, sales, shipments, earnings, settlements, notifications and messages.
+- Super Admin → Suppliers: review applications and documents; approve, request information, reject, suspend or reinstate (with reasons shown to the supplier); issue commercial agreements (House of Serendip accepts on issue, the supplier then accepts); approve product submissions at an agreed supplier price, ask for changes or reject; two-way messages.
+- Approved products then get their selling price and are published under Products & collections. Only staff can approve suppliers, products and prices.
+- Suspended suppliers' products disappear from the shop. A genuine supplier's brand appears on product pages only with their recorded consent.
+- Isolation: every supplier query is limited to the signed-in supplier's own organisation; the supplier dashboard never reads selling prices, landed costs, expenses, margins, orders or customer records. Covered by `src/test/supplier-isolation.test.ts`.
+- Needs migration 008 (Super Admin → System → Install database updates).
+
 ## Not yet connected (still sample data)
 
-Suppliers, imports, landed costing, pricing, warehouse, customers, orders, wholesale, finance and settlements, supplier portal, customer accounts and basket. These modules appear under “Business modules (being connected)” and save nothing.
+Imports, landed costing, pricing, warehouse, customers, orders, wholesale, finance and settlements, supplier portal, customer accounts and basket. These modules appear under “Business modules (being connected)” and save nothing.
 
-Next in order: suppliers and the supplier portal (with isolation tests) → stock, imports and landed costs → orders, customers and wholesale → finance and settlements. Payments stay disabled.
+Next in order: stock, imports and landed costs → orders, customers and wholesale → finance and settlements. Payments stay disabled.
 
 ## Environment variables (names only — values are entered in Hostinger, never in Git or chat)
 
