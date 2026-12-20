@@ -10,19 +10,34 @@ import {
 
 const REQUIRED = ["HOS_DB_HOST", "HOS_DB_NAME", "HOS_DB_USER", "HOS_DB_PASSWORD"] as const;
 
+type Settings = { host: string; port: number; database: string; user: string; password: string };
+
+/** Reads Hostinger's automatic DATABASE_URL, or the individual HOS_DB_* settings. */
+export function dbSettings(env: Record<string, string | undefined> = process.env): Settings | null {
+  const url = env["DATABASE_URL"] ?? "";
+  if (/^mysql:\/\//i.test(url)) {
+    try {
+      const u = new URL(url);
+      const database = decodeURIComponent(u.pathname.replace(/^\//, ""));
+      if (u.hostname && u.username && database) {
+        return { host: u.hostname, port: Number(u.port || 3306), database, user: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
+      }
+    } catch { /* fall through to individual settings */ }
+  }
+  if (!REQUIRED.every((k) => typeof env[k] === "string" && env[k]!.length > 0)) return null;
+  return { host: env["HOS_DB_HOST"]!, port: Number(env["HOS_DB_PORT"] ?? 3306), database: env["HOS_DB_NAME"]!, user: env["HOS_DB_USER"]!, password: env["HOS_DB_PASSWORD"]! };
+}
+
 export function dbConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return REQUIRED.every((k) => typeof env[k] === "string" && env[k]!.length > 0);
+  return dbSettings(env) !== null;
 }
 
 let pool: Pool | undefined;
 export function getPool(): Pool {
-  if (!dbConfigured()) throw new Error("Database is not configured");
+  const settings = dbSettings();
+  if (!settings) throw new Error("Database is not configured");
   pool ??= createPool({
-    host: process.env["HOS_DB_HOST"]!,
-    port: Number(process.env["HOS_DB_PORT"] ?? 3306),
-    database: process.env["HOS_DB_NAME"]!,
-    user: process.env["HOS_DB_USER"]!,
-    password: process.env["HOS_DB_PASSWORD"]!,
+    ...settings,
     connectionLimit: 3,
     waitForConnections: true,
     queueLimit: 50,

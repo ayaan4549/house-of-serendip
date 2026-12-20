@@ -3,7 +3,7 @@ import { MIGRATIONS, splitStatements } from "@/server/migrations";
 import { base32, matchTotp, requireRole, type User } from "@/server/auth";
 import { totp } from "../../backend/auth";
 import { stagingActive, stagingConfigIssue } from "@/lib/staging-gate";
-import { dbConfigured } from "@/server/db";
+import { dbConfigured, dbSettings } from "@/server/db";
 
 describe("migrations", () => {
   it("splits every migration into complete statements", () => {
