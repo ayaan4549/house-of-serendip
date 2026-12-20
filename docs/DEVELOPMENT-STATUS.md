@@ -39,7 +39,15 @@ Next in order: products and collections → suppliers and the supplier portal (w
 | `HOS_STAGING`, `HOS_STAGING_HOST`, `HOS_STAGING_PASSWORD` | Private staging only (`HOS_STAGING=1`). Never set on the live site. |
 | `HOS_PUBLIC_DISCOVERY` | Live site only, when search indexing is approved. |
 
-## Deploying to private staging
+## Private staging (live and verified 20 Dec 2026)
+
+- URL: https://moral-lemonchiffon-crow-01.hostingersite.com (password gate: username `owner`)
+- Deploys automatically from GitHub on every push to `integration/live-platform` (now the repository's default branch; the live site stays on `development/phase-1`).
+- Database: Hostinger MySQL `u712135987_hos_staging`, connected through `DATABASE_URL`. Migrations 001–006 installed; owner account with authenticator sign-in created.
+- Verified on staging: sign-in with two-step code, draft → publish → public page → page reload → unpublish restores original text.
+- Warning: uploading a zip or switching deploy source in hPanel wipes the app's environment variables. Use GitHub pushes only.
+
+## Deploying to private staging (first-time steps)
 
 1. hPanel → Databases → create a new, empty MySQL database and user for House of Serendip (not GNEI Kitchen's).
 2. Connect it to the staging app (hPanel adds `DATABASE_URL`), then add `HOS_APP_SECRET`, `HOS_SETUP_CODE` and the staging variables.
