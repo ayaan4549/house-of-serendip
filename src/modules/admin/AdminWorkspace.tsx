@@ -1,3 +1,4 @@
+import { WebsitePages } from "@/modules/content/WebsitePages";
 import { loadMediaReviewExample } from "@/modules/media/example";
 import { ProductMediaForm, ProductMediaPanel } from "@/modules/media/MediaWorkspace";
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
@@ -52,6 +53,7 @@ const tabs = [
   ["Orders", ClipboardList],
   ["Wholesale", Building2],
   ["Finance & settlements", Wallet],
+  ["Website pages", FileText],
   ["Content & media", Image],
   ["Staff & audit", ShieldCheck],
 ] as const;
@@ -934,6 +936,7 @@ export function AdminWorkspace() {
                   ))}
                 </Panel>
               )}
+              {tab === "Website pages" && <WebsitePages />}
               {tab === "Content & media" && (
                 <Panel title="Moderation workspace">
                   {data.content.map((c) => (

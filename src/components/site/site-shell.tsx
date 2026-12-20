@@ -1,3 +1,4 @@
+import { WEBSITE_COPY } from "@/modules/content/website-copy";
 import { BasketLink } from "@/modules/commerce/RetailViews";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
@@ -23,7 +24,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <div className="bg-teal-deep px-4 py-2 text-center text-xs tracking-wide text-primary-foreground">
-        Rooted in Sri Lanka · Connected to the world
+        {WEBSITE_COPY.banner}
       </div>
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-4 sm:px-5 lg:px-8">

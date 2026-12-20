@@ -1,3 +1,4 @@
+import { WEBSITE_COPY } from "@/modules/content/website-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, HandHeart, Globe2, Sprout } from "lucide-react";
 import hero from "@/assets/hero.jpg";
@@ -25,13 +26,12 @@ function Home() {
           <div className="max-w-xl">
             <p className="eyebrow text-gold">Sri Lanka · UK · Europe</p>
             <h1 className="mt-5 text-5xl leading-[1.04] sm:text-7xl">
-              Crafted by hand.
+              {WEBSITE_COPY.homeTitle}
               <br />
-              Carried with purpose.
+              {WEBSITE_COPY.homeTitleSecond}
             </h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-primary-foreground/90">
-              Discover the island’s diverse craft traditions and our mission to create lasting
-              opportunities for its independent artisans.
+              {WEBSITE_COPY.homeIntro}
             </p>
             <Link
               to="/shop"
@@ -109,9 +109,7 @@ function Home() {
             <p className="eyebrow text-gold-deep">Our purpose</p>
             <h2 className="mt-3 text-4xl lg:text-5xl">A bridge between island and world.</h2>
             <p className="mt-5 leading-relaxed text-muted-foreground">
-              House of Serendip exists to help independent artisans from every Sri Lankan community
-              find sustainable livelihoods and access to international markets. Our ambition is to
-              bring their work, voices and heritage to a wider audience.
+              {WEBSITE_COPY.homePurpose}
             </p>
             <Link to="/about" className={cta + " mt-7"}>
               Read our story <ArrowRight size={16} />
