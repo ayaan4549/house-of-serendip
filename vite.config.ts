@@ -12,9 +12,9 @@ export default defineConfig({
     nitro({
       preset: "node-server",
       routeRules: {
+        "/assets/**": { headers: { "Cache-Control": "public, max-age=31536000, immutable", "X-Robots-Tag": "noindex" } },
         "/**": {
           headers: {
-            "X-Robots-Tag": "noindex, nofollow",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "strict-origin-when-cross-origin",
             "X-Frame-Options": "DENY",

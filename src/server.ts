@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { discoveryEnabled, publicPath, robotsText, sitemapXml, llmsText, SITE_ORIGIN } from "./lib/discovery";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -44,9 +45,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 // Keep staging pages out of search results and apply baseline response security even to errors.
-function withStagingHeaders(response: Response): Response {
+function withStagingHeaders(response: Response, discoverable = false): Response {
   const headers = new Headers(response.headers);
-  headers.set("X-Robots-Tag", "noindex, nofollow");
+  headers.set("X-Robots-Tag", discoverable && response.status === 200 ? "index, follow" : "noindex, nofollow");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
@@ -55,9 +56,31 @@ function withStagingHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      const enabled = discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
+      if (request.method === "GET" || request.method === "HEAD") {
+        const resources: Record<string, [string, string]> = {
+          "/robots.txt": [robotsText(enabled), "text/plain; charset=utf-8"],
+          "/sitemap.xml": [sitemapXml(), "application/xml; charset=utf-8"],
+          "/llms.txt": [llmsText(), "text/plain; charset=utf-8"],
+        };
+        if (Object.hasOwn(resources, url.pathname)) {
+          const [body, type] = resources[url.pathname]!;
+          if (!enabled && url.pathname !== "/robots.txt") {
+            return withStagingHeaders(new Response(null, { status: 404 }));
+          }
+          return withStagingHeaders(new Response(request.method === "HEAD" ? null : body, {
+            headers: { "Content-Type": type, "Cache-Control": "no-store" },
+          }), enabled);
+        }
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withStagingHeaders(await normalizeCatastrophicSsrResponse(response));
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      if (enabled && url.pathname === "/" && !url.search && normalized.ok) {
+        normalized.headers.set("Link", `<${SITE_ORIGIN}/sitemap.xml>; rel="sitemap", <${SITE_ORIGIN}/llms.txt>; rel="alternate"; type="text/plain"`);
+      }
+      return withStagingHeaders(normalized, enabled && publicPath(url.pathname) && !url.search && request.method === "GET");
     } catch (error) {
       console.error(error);
       return withStagingHeaders(new Response(renderErrorPage(), {

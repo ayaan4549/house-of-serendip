@@ -18,7 +18,7 @@ export function ProductCard({ product }: { product: Product }) {
         <img
           src={product.image}
           alt={`${product.name} — illustrative image`}
-          loading="lazy"
+          loading="lazy" decoding="async"
           className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
         <ShowcaseBadge className="absolute left-2 top-2" />
