@@ -22,11 +22,21 @@ _Single status document. Updated 20 December 2026._
 
 Tests: 117/117 app tests, 29/29 backend tests, type check and production build pass. Browser bundle checked for database code and secrets: none.
 
+## Products & collections (verified on staging 20 Dec 2026)
+
+- Super Admin → Products & collections: import the showcase once, then create and edit products (title, summary, description, materials, dimensions, colours, collection, supplier, featured, one-of-a-kind).
+- Retail and wholesale prices: each change retires the previous price and keeps it in history.
+- Photos stored in the database (JPEG/PNG/WebP checked by content, under 4 MB), served at `/media/<id>`, so they survive redeploys and are included in database backups.
+- Publish, unpublish and archive. Publishing requires an approved supplier, a retail price and a photo. Collections can be edited and their status changed.
+- The storefront (homepage, shop, collections, product pages, makers) reads the published catalogue from the database. The 17 imported items stay labelled as showcase examples.
+- Super Admin → System (owner): install database updates with one click (forward-only; never deletes data).
+- Verified: migration 007 installed on Hostinger MariaDB, showcase imported, price change visible on the public product page, then reverted.
+
 ## Not yet connected (still sample data)
 
-Suppliers, products and collections, imports, landed costing, pricing, warehouse, customers, orders, wholesale, finance and settlements, supplier portal, customer accounts and basket. These modules appear under “Business modules (being connected)” and save nothing.
+Suppliers, imports, landed costing, pricing, warehouse, customers, orders, wholesale, finance and settlements, supplier portal, customer accounts and basket. These modules appear under “Business modules (being connected)” and save nothing.
 
-Next in order: products and collections → suppliers and the supplier portal (with isolation tests) → stock, imports and landed costs → orders, customers and wholesale → finance and settlements. Payments stay disabled.
+Next in order: suppliers and the supplier portal (with isolation tests) → stock, imports and landed costs → orders, customers and wholesale → finance and settlements. Payments stay disabled.
 
 ## Environment variables (names only — values are entered in Hostinger, never in Git or chat)
 
