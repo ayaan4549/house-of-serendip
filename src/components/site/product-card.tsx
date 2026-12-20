@@ -2,14 +2,17 @@ import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { offer } from "@/modules/commerce/retail";
 import { Link } from "@tanstack/react-router";
 import type { Product } from "@/data/products";
-import { useCategoryName } from "@/modules/catalogue/catalogue-context";
+import { useCatalogue, useCategoryName } from "@/modules/catalogue/catalogue-context";
 import { formatGBP } from "@/lib/cart";
 import { ShowcaseBadge } from "./bits";
 
 export function ProductCard({ product }: { product: Product }) {
   const categoryName = useCategoryName();
   const demo = useOptionalRetail();
-  const current = demo ? offer(demo.state, product.slug) : undefined;
+  // Database prices are authoritative; the in-browser demo basket only prices the built-in showcase.
+  const fromDatabase = useCatalogue().source === "database";
+  const current = demo && !fromDatabase ? offer(demo.state, product.slug) : undefined;
+  const showcase = product.mode === "demo";
   return (
     <article className="group flex flex-col" data-testid="product-card">
       <Link
@@ -20,10 +23,11 @@ export function ProductCard({ product }: { product: Product }) {
         <img
           src={product.image}
           alt={`${product.name} — illustrative image`}
-          loading="lazy" decoding="async"
+          loading="lazy"
+          decoding="async"
           className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        <ShowcaseBadge className="absolute left-2 top-2" />
+        {showcase && <ShowcaseBadge className="absolute left-2 top-2" />}
       </Link>
       <div className="mt-3 flex flex-1 flex-col">
         <p className="text-xs uppercase tracking-[0.14em] text-muted-foreground">
@@ -41,7 +45,14 @@ export function ProductCard({ product }: { product: Product }) {
         )}
         <p className="mt-1 text-base font-medium">
           {formatGBP(current?.unitGross ?? product.pricePence)}{" "}
-          <span className="text-xs font-normal text-muted-foreground">illustrative price</span>
+          {showcase && (
+            <span className="text-xs font-normal text-muted-foreground">illustrative price</span>
+          )}
+          {!showcase && product.available !== undefined && (
+            <span className="block text-xs text-muted-foreground">
+              {product.available > 0 ? `${product.available} in stock` : "Out of stock"}
+            </span>
+          )}
           {current && (
             <span className="block text-xs text-muted-foreground">
               {current.available ? current.available + " demo units" : "Unavailable in demo"}

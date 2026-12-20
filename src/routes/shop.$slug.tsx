@@ -82,7 +82,9 @@ function ProductDetail({ product }: { product: Product }) {
   ];
   const photo = photos[selected] ?? photos[0]!;
   const currentPrice = demo
-    ? (offer(demo.state, product.slug)?.unitGross ?? product.pricePence)
+    ? catalogue.source === "database"
+      ? product.pricePence
+      : (offer(demo.state, product.slug)?.unitGross ?? product.pricePence)
     : product.pricePence;
   return (
     <main className="mx-auto grid w-full max-w-6xl gap-10 px-5 py-10 md:grid-cols-2 md:px-8 md:py-16">
