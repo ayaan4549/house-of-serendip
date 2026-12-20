@@ -2,7 +2,9 @@ import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { submittedProducts } from "@/modules/media/catalogue";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
-import { CATEGORIES, type Product } from "@/data/products";
+import type { Product } from "@/data/products";
+import { useCollections } from "@/modules/catalogue/catalogue-context";
+import { collectionCopy } from "@/modules/catalogue/collections";
 import {
   browseCatalogue,
   type CatalogueFilters,
@@ -25,6 +27,7 @@ export function CatalogueResults({
   upcoming = false,
 }: Props) {
   const demo = useOptionalRetail();
+  const CATEGORIES = useCollections().map((c) => ({ id: c.id, name: collectionCopy(c).title }));
   const combined = [...products, ...(demo ? submittedProducts(demo.state) : [])];
   const [draft, setDraft] = useState(filters.q);
   useEffect(() => setDraft(filters.q), [filters.q]);

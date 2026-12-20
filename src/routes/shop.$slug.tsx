@@ -7,9 +7,9 @@ import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { offer } from "@/modules/commerce/retail";
 import { ProductActions } from "@/modules/commerce/RetailViews";
 import { ProductCard } from "@/components/site/product-card";
-import { categoryName, DELIVERY_TARGET, PRODUCTS } from "@/data/products";
+import { DELIVERY_TARGET } from "@/data/products";
+import { useCatalogue, useCategoryName, findMaker } from "@/modules/catalogue/catalogue-context";
 import { publicCatalogue } from "@/modules/catalogue/repository";
-import { getMaker } from "@/data/makers";
 import { formatGBP } from "@/lib/cart";
 
 export const Route = createFileRoute("/shop/$slug")({
@@ -72,7 +72,9 @@ function ProductPage() {
   return product ? <ProductDetail key={product.slug} product={product} /> : <ProductNotFound />;
 }
 function ProductDetail({ product }: { product: Product }) {
-  const maker = getMaker(product.makerId);
+  const catalogue = useCatalogue();
+  const categoryName = useCategoryName();
+  const maker = findMaker(catalogue, product.makerId);
   const demo = useOptionalRetail();
   const [selected, setSelected] = useState(0);
   const photos = product.gallery ?? [
@@ -186,7 +188,7 @@ function ProductDetail({ product }: { product: Product }) {
       <section className="md:col-span-2">
         <h2 className="mb-5 text-3xl">Related pieces</h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-          {(demo ? sessionProducts(demo.state) : PRODUCTS)
+          {(demo ? sessionProducts(demo.state) : catalogue.products)
             .filter((p) => p.category === product.category && p.slug !== product.slug)
             .slice(0, 3)
             .map((p) => (

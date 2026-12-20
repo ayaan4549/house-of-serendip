@@ -305,7 +305,9 @@ export function setupCodeMatches(code: string): boolean {
 }
 
 export async function accountCount(): Promise<number> {
-  const [r] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM accounts WHERE status <> 'pending'");
+  const [r] = await db().rows<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM accounts WHERE status <> 'pending'",
+  );
   return Number(r?.n ?? 0);
 }
 
@@ -325,7 +327,9 @@ export async function createFirstOwner(
   const secret = randomBytes(20);
   const encrypted = Buffer.from(encryptMfa(secret, appKey("mfa")));
   await tx(async (d) => {
-    const accounts = await d.rows<{ id: string; status: string }>("SELECT id, status FROM accounts FOR UPDATE");
+    const accounts = await d.rows<{ id: string; status: string }>(
+      "SELECT id, status FROM accounts FOR UPDATE",
+    );
     if (accounts.length > 1 || (accounts.length === 1 && accounts[0]!.status !== "pending")) {
       throw new AuthError("An owner account already exists.");
     }

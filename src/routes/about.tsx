@@ -9,16 +9,14 @@ function About() {
   const WEBSITE_COPY = useSiteCopy();
   return (
     <main>
-      <PageHero
-        eyebrow="Our story"
-        title={WEBSITE_COPY.title}
-        intro={WEBSITE_COPY.intro}
-      />
+      <PageHero eyebrow="Our story" title={WEBSITE_COPY.title} intro={WEBSITE_COPY.intro} />
       <Section>
         <div className="grid items-center gap-10 md:grid-cols-2">
           <img
             className="aspect-[5/4] w-full object-cover"
-            src={coast} loading="lazy" decoding="async"
+            src={coast}
+            loading="lazy"
+            decoding="async"
             alt="Illustrative Sri Lankan landscape"
           />
           <div>
@@ -58,9 +56,18 @@ function About() {
         <h2 className="text-4xl">Our values</h2>
         <div className="mt-8 grid gap-6 md:grid-cols-3">
           {[
-            ["Inclusion", "Every community is welcome. Opportunity should depend on craftsmanship, not background or location."],
-            ["Integrity", "Clear agreements, honest product information, informed consent and transparent supplier terms."],
-            ["Respect", "Honour makers’ skills, ownership, creative independence and the cultural traditions behind their work."],
+            [
+              "Inclusion",
+              "Every community is welcome. Opportunity should depend on craftsmanship, not background or location.",
+            ],
+            [
+              "Integrity",
+              "Clear agreements, honest product information, informed consent and transparent supplier terms.",
+            ],
+            [
+              "Respect",
+              "Honour makers’ skills, ownership, creative independence and the cultural traditions behind their work.",
+            ],
           ].map(([title, copy]) => (
             <div className="border-t border-gold-deep pt-5" key={title}>
               <h3 className="text-2xl">{title}</h3>

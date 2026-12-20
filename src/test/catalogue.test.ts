@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { browseCatalogue, parseFilters } from "@/modules/catalogue/catalogue";
-import { publicCatalogue } from "@/modules/catalogue/repository";
+import { BUILT_IN_CATALOGUE, findProduct } from "@/modules/catalogue/catalogue-context";
 import { COMMERCIAL_CAPABILITIES, makeMoney } from "@/modules/commerce/model";
 import { artisanCopy, artisanLocales } from "@/modules/artisan/locales";
 import { MAKERS } from "@/data/makers";
@@ -42,10 +42,10 @@ describe("public catalogue", () => {
     });
     expect(parseFilters({ q: "a".repeat(200) }).q).toHaveLength(100);
   });
-  it("repository resolves exact known and missing slugs", async () => {
-    expect(await publicCatalogue.list()).toHaveLength(17);
-    expect(await publicCatalogue.bySlug("batik-sarong")).toMatchObject({ pricePence: 2900 });
-    expect(await publicCatalogue.bySlug("unknown")).toBeUndefined();
+  it("built-in catalogue resolves exact known and missing slugs", () => {
+    expect(BUILT_IN_CATALOGUE.products).toHaveLength(17);
+    expect(findProduct(BUILT_IN_CATALOGUE, "batik-sarong")).toMatchObject({ pricePence: 2900 });
+    expect(findProduct(BUILT_IN_CATALOGUE, "unknown")).toBeUndefined();
   });
 });
 describe("platform foundations", () => {

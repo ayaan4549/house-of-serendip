@@ -83,6 +83,16 @@ export default {
           }), enabled);
         }
       }
+      // Uploaded catalogue photos are stored in the database and served here.
+      const media = /^\/media\/([0-9a-f-]{36})$/.exec(url.pathname);
+      if (media && (request.method === "GET" || request.method === "HEAD")) {
+        const { dbConfigured } = await import("./server/db");
+        const found = dbConfigured() ? await (await import("./server/catalogue")).mediaBytes(media[1]!) : null;
+        if (!found) return withStagingHeaders(new Response("Not found", { status: 404 }));
+        return withStagingHeaders(new Response(request.method === "HEAD" ? null : new Uint8Array(found.bytes), {
+          headers: { "Content-Type": found.mime, "Cache-Control": "public, max-age=86400", "Content-Length": String(found.bytes.length), "X-Content-Type-Options": "nosniff" },
+        }));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);

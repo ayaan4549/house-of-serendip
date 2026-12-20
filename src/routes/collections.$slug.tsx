@@ -1,24 +1,28 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { CollectionPage } from "@/components/site/collection-page";
-import { collectionCopy, getCollection } from "@/modules/catalogue/collections";
+import { collectionCopy } from "@/modules/catalogue/collections";
 import { parseFilters, type CatalogueFilters } from "@/modules/catalogue/catalogue";
 import { publicCatalogue } from "@/modules/catalogue/repository";
-import { MAKERS } from "@/data/makers";
 export const Route = createFileRoute("/collections/$slug")({
   validateSearch: (
     input: Record<string, unknown>,
   ): Partial<Pick<CatalogueFilters, "q" | "sort" | "material">> => {
     const { q, sort, material } = parseFilters(input);
-    return { ...(q ? { q } : {}), ...(sort !== "featured" ? { sort } : {}), ...(material ? { material } : {}) };
+    return {
+      ...(q ? { q } : {}),
+      ...(sort !== "featured" ? { sort } : {}),
+      ...(material ? { material } : {}),
+    };
   },
   loader: async ({ params }) => {
-    const collection = getCollection(params.slug);
+    const catalogue = await publicCatalogue.all();
+    const collection = await publicCatalogue.collection(params.slug);
     if (!collection) throw notFound();
     const products =
       collection.status === "published"
-        ? (await publicCatalogue.list()).filter((p) => p.category === collection.id)
+        ? catalogue.products.filter((p) => p.category === collection.id)
         : [];
-    const makers = MAKERS.filter((m) => collection.makerIds.includes(m.id));
+    const makers = catalogue.makers.filter((m) => collection.makerIds.includes(m.id));
     return { collection, products, makers };
   },
   head: ({ loaderData }) => {

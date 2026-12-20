@@ -20,12 +20,26 @@ export function dbSettings(env: Record<string, string | undefined> = process.env
       const u = new URL(url);
       const database = decodeURIComponent(u.pathname.replace(/^\//, ""));
       if (u.hostname && u.username && database) {
-        return { host: u.hostname, port: Number(u.port || 3306), database, user: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
+        return {
+          host: u.hostname,
+          port: Number(u.port || 3306),
+          database,
+          user: decodeURIComponent(u.username),
+          password: decodeURIComponent(u.password),
+        };
       }
-    } catch { /* fall through to individual settings */ }
+    } catch {
+      /* fall through to individual settings */
+    }
   }
   if (!REQUIRED.every((k) => typeof env[k] === "string" && env[k]!.length > 0)) return null;
-  return { host: env["HOS_DB_HOST"]!, port: Number(env["HOS_DB_PORT"] ?? 3306), database: env["HOS_DB_NAME"]!, user: env["HOS_DB_USER"]!, password: env["HOS_DB_PASSWORD"]! };
+  return {
+    host: env["HOS_DB_HOST"]!,
+    port: Number(env["HOS_DB_PORT"] ?? 3306),
+    database: env["HOS_DB_NAME"]!,
+    user: env["HOS_DB_USER"]!,
+    password: env["HOS_DB_PASSWORD"]!,
+  };
 }
 
 export function dbConfigured(env: Record<string, string | undefined> = process.env): boolean {

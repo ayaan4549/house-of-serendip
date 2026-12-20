@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Notice } from "@/components/site/bits";
-import { MAKERS } from "@/data/makers";
+import { useMakers } from "@/modules/catalogue/catalogue-context";
 export const Route = createFileRoute("/artisans")({ component: Artisans });
 function Artisans() {
+  const MAKERS = useMakers();
   return (
     <main>
       <PageHero

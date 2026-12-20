@@ -275,3 +275,205 @@ export const publishContent = createServerFn({ method: "POST" })
       return true;
     }),
   );
+
+// ---------------- Catalogue ----------------
+const CATALOGUE_EDITORS = ["owner", "staff"] as const;
+/** Catalogue messages are written for people, so they may be shown as-is. */
+async function catalogueSafely<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const { CatalogueError } = await import("./catalogue");
+    if (error instanceof CatalogueError) throw new Error(error.message);
+    return safely(() => Promise.reject(error));
+  }
+}
+async function staff(
+  roles: readonly ("owner" | "staff" | "warehouse" | "finance")[] = CATALOGUE_EDITORS,
+) {
+  const { requireRole } = await import("./auth");
+  return requireRole(await currentUser(), roles);
+}
+
+export const getPublicCatalogue = createServerFn({ method: "GET" }).handler(async () => {
+  const { BUILT_IN_CATALOGUE } = await import("@/modules/catalogue/catalogue-context");
+  const { dbConfigured } = await import("./db");
+  if (!dbConfigured()) return BUILT_IN_CATALOGUE;
+  try {
+    const { publicCatalogue } = await import("./catalogue");
+    return (await publicCatalogue()) ?? BUILT_IN_CATALOGUE;
+  } catch (error) {
+    console.error("[hos] catalogue fallback:", error);
+    return BUILT_IN_CATALOGUE;
+  }
+});
+
+export const getAdminCatalogue = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    await staff();
+    const { adminCatalogue } = await import("./catalogue");
+    return adminCatalogue();
+  }),
+);
+
+export const importShowcaseCatalogue = createServerFn({ method: "POST" }).handler(async () =>
+  catalogueSafely(async () => {
+    sameOrigin();
+    const user = await staff(["owner"]);
+    const { importShowcase } = await import("./catalogue");
+    return importShowcase(user);
+  }),
+);
+
+const strList = (o: Obj, k: string): string[] => {
+  const v = o[k];
+  if (!Array.isArray(v) || v.length > 20) throw new Error("Invalid request");
+  return v.map((x) => {
+    if (typeof x !== "string" || x.length > 120) throw new Error("Invalid request");
+    return x;
+  });
+};
+const bool = (o: Obj, k: string) => o[k] === true;
+
+export const saveCatalogueProduct = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: typeof o["id"] === "string" ? str(o, "id", 36) : undefined,
+      title: str(o, "title", 200),
+      description: str(o, "description", 6000),
+      short: str(o, "short", 600),
+      variation: str(o, "variation", 2100),
+      materials: strList(o, "materials"),
+      dimensions: str(o, "dimensions", 300),
+      colours: str(o, "colours", 300),
+      collection: str(o, "collection", 120),
+      artisanId: str(o, "artisanId", 36),
+      featured: bool(o, "featured"),
+      unique: bool(o, "unique"),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { saveProduct } = await import("./catalogue");
+      const { id, ...rest } = data;
+      return saveProduct(user, id ? { id, ...rest } : rest);
+    }),
+  );
+
+export const setCatalogueProductStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { id: str(o, "id", 36), status: str(o, "status", 20) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { setProductStatus } = await import("./catalogue");
+      await setProductStatus(user, data.id, data.status);
+      return true;
+    }),
+  );
+
+export const setCataloguePrice = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    const channel = str(o, "channel", 10);
+    if (channel !== "retail" && channel !== "wholesale") throw new Error("Invalid request");
+    return {
+      id: str(o, "id", 36),
+      channel: channel as "retail" | "wholesale",
+      amountMinor: int(o, "amountMinor"),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { setPrice } = await import("./catalogue");
+      await setPrice(user, data.id, data.channel, data.amountMinor);
+      return true;
+    }),
+  );
+
+export const addCatalogueImage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { id: str(o, "id", 36), base64: str(o, "base64", 6_000_000) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { addProductImage } = await import("./catalogue");
+      await addProductImage(user, data.id, data.base64);
+      return true;
+    }),
+  );
+
+export const removeCatalogueImage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { id: str(o, "id", 36), mediaId: str(o, "mediaId", 36) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { removeProductImage } = await import("./catalogue");
+      await removeProductImage(user, data.id, data.mediaId);
+      return true;
+    }),
+  );
+
+export const saveCatalogueCollection = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      slug: str(o, "slug", 120),
+      title: str(o, "title", 200),
+      introduction: str(o, "introduction", 600),
+      description: str(o, "description", 6000),
+      status: str(o, "status", 20),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { saveCollection } = await import("./catalogue");
+      await saveCollection(user, data.slug, data);
+      return true;
+    }),
+  );
+
+// ---------------- System: database updates (owner only) ----------------
+export const getDatabaseStatus = createServerFn({ method: "GET" }).handler(async () =>
+  safely(async () => {
+    await staff(["owner"]);
+    const { migrationStatus } = await import("./migrations");
+    const s = await migrationStatus();
+    return { applied: s.applied, pending: s.pending };
+  }),
+);
+
+export const installDatabaseUpdates = createServerFn({ method: "POST" }).handler(async () =>
+  safely(async () => {
+    sameOrigin();
+    const user = await staff(["owner"]);
+    const { runPendingMigrations } = await import("./migrations");
+    const applied = await runPendingMigrations();
+    const { tx } = await import("./db");
+    const { audit } = await import("./auth");
+    if (applied.length)
+      await tx((d) =>
+        audit(d, user.id, user.organisationId, "system.migrate", "database", null, "success", {
+          applied,
+        }),
+      );
+    return { applied };
+  }),
+);

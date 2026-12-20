@@ -1,11 +1,13 @@
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { offer } from "@/modules/commerce/retail";
 import { Link } from "@tanstack/react-router";
-import { categoryName, type Product } from "@/data/products";
+import type { Product } from "@/data/products";
+import { useCategoryName } from "@/modules/catalogue/catalogue-context";
 import { formatGBP } from "@/lib/cart";
 import { ShowcaseBadge } from "./bits";
 
 export function ProductCard({ product }: { product: Product }) {
+  const categoryName = useCategoryName();
   const demo = useOptionalRetail();
   const current = demo ? offer(demo.state, product.slug) : undefined;
   return (

@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminWorkspace } from "@/modules/admin/AdminWorkspace";
 import { SignInForm, SignOutButton } from "@/modules/admin/AuthForms";
 import { ContentEditor } from "@/modules/admin/ContentEditor";
+import { CatalogueManager } from "@/modules/admin/CatalogueManager";
+import { SystemPanel } from "@/modules/admin/SystemPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSession } from "@/server/api";
 
@@ -51,6 +53,8 @@ function AdminPage() {
       <Tabs defaultValue="content" className="mt-8">
         <TabsList>
           <TabsTrigger value="content">Website content</TabsTrigger>
+          <TabsTrigger value="catalogue">Products &amp; collections</TabsTrigger>
+          {session.user.role === "owner" && <TabsTrigger value="system">System</TabsTrigger>}
           <TabsTrigger value="modules">Business modules (being connected)</TabsTrigger>
         </TabsList>
         <TabsContent value="content" className="mt-6">

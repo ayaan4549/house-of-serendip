@@ -20,7 +20,10 @@ import { CATEGORIES, type CategoryId } from "@/modules/catalogue/collections";
 export { CATEGORIES, type CategoryId };
 
 export type Product = {
-  mode: "demo";
+  /** "demo" = illustrative showcase item; "verified" = genuine approved product from the database. */
+  mode: "demo" | "verified";
+  /** Units available to sell (verified products only). */
+  available?: number;
   slug: string;
   name: string;
   category: CategoryId;

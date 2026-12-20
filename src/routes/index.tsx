@@ -4,15 +4,17 @@ import { ArrowRight, HandHeart, Globe2, Sprout } from "lucide-react";
 import hero from "@/assets/hero-1600.webp";
 import heroSmall from "@/assets/hero-800.webp";
 import coast from "@/assets/story-coast.jpg";
-import { PRODUCTS } from "@/data/products";
-import { visibleCollections, collectionCopy } from "@/modules/catalogue/collections";
-import { MAKERS } from "@/data/makers";
+import { collectionCopy } from "@/modules/catalogue/collections";
+import { useCollections, useMakers, useProducts } from "@/modules/catalogue/catalogue-context";
 import { ProductCard } from "@/components/site/product-card";
 
 export const Route = createFileRoute("/")({ component: Home });
 const cta =
   "inline-flex min-h-12 items-center justify-center gap-2 bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-teal-deep";
 function Home() {
+  const PRODUCTS = useProducts();
+  const MAKERS = useMakers();
+  const collections = useCollections();
   const WEBSITE_COPY = useSiteCopy();
   return (
     <main>
@@ -65,7 +67,7 @@ function Home() {
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">
-          {visibleCollections().map((c) => {
+          {collections.map((c) => {
             const copy = collectionCopy(c);
             return (
               <Link
@@ -80,7 +82,8 @@ function Home() {
                     <img
                       src={c.image}
                       alt={copy.imageAlt ?? copy.title}
-                      loading="lazy" decoding="async"
+                      loading="lazy"
+                      decoding="async"
                       className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
@@ -106,15 +109,14 @@ function Home() {
           <img
             src={coast}
             alt="Illustrative Sri Lankan coastal landscape"
-            loading="lazy" decoding="async"
+            loading="lazy"
+            decoding="async"
             className="aspect-[5/4] w-full object-cover"
           />
           <div className="lg:px-10">
             <p className="eyebrow text-gold-deep">Our purpose</p>
             <h2 className="mt-3 text-4xl lg:text-5xl">A bridge between island and world.</h2>
-            <p className="mt-5 leading-relaxed text-muted-foreground">
-              {WEBSITE_COPY.homePurpose}
-            </p>
+            <p className="mt-5 leading-relaxed text-muted-foreground">{WEBSITE_COPY.homePurpose}</p>
             <Link to="/about" className={cta + " mt-7"}>
               Read our story <ArrowRight size={16} />
             </Link>
@@ -151,7 +153,8 @@ function Home() {
                   src={m.image}
                   alt={m.title + " — illustrative scene"}
                   className="aspect-[4/3] w-full object-cover"
-                  loading="lazy" decoding="async"
+                  loading="lazy"
+                  decoding="async"
                 />
                 <h3 className="mt-4 text-2xl">{m.craft}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">

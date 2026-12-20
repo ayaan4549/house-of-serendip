@@ -4,7 +4,7 @@ import makerWood from "@/assets/maker-wood.jpg";
 
 // Illustrative maker profiles. None of these describe a real person or partner.
 export type Maker = {
-  mode: "demo";
+  mode: "demo" | "verified";
   id: string;
   title: string;
   craft: string;

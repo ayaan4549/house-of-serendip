@@ -8,7 +8,7 @@ import {
   setQty as setLineQty,
   type CartLine,
 } from "@/lib/cart";
-import { getProduct } from "@/data/products";
+import { useProducts } from "@/modules/catalogue/catalogue-context";
 
 const STORAGE_KEY = "hos-demo-cart-v1";
 
@@ -29,6 +29,8 @@ const CartContext = createContext<CartValue | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
+  const products = useProducts();
+  const getProduct = useCallback((slug: string) => products.find((p) => p.slug === slug), [products]);
 
   // The basket holds product ids and quantities only, kept on this device.
   useEffect(() => {

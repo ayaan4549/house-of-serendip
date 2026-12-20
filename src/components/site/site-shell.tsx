@@ -4,7 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { visibleCollections, collectionCopy } from "@/modules/catalogue/collections";
+import { collectionCopy } from "@/modules/catalogue/collections";
+import { useCollections } from "@/modules/catalogue/catalogue-context";
 
 const nav = [
   { to: "/artisans", label: "Our artisans" },
@@ -15,7 +16,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const WEBSITE_COPY = useSiteCopy();
   const [open, setOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
-  const collections = visibleCollections();
+  const collections = useCollections();
   return (
     <>
       <a

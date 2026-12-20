@@ -13,7 +13,8 @@ import type { ReactNode } from "react";
 import { RetailProvider } from "@/modules/commerce/RetailProvider";
 import { SiteShell } from "@/components/site/site-shell";
 import { SiteCopyProvider } from "@/modules/content/site-copy-context";
-import { getSiteCopy } from "@/server/api";
+import { getPublicCatalogue, getSiteCopy } from "@/server/api";
+import { CatalogueProvider } from "@/modules/catalogue/catalogue-context";
 import { publicPath, SITE_ORIGIN, SITE_DESCRIPTION, organizationSchema } from "../lib/discovery";
 import appCss from "../styles.css?url";
 
@@ -78,36 +79,43 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: ({ matches }) => {
     const pathname = matches.at(-1)?.pathname ?? "";
     const isPublic = publicPath(pathname);
-    return ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "House of Serendip" },
-      {
-        name: "description",
-        content: SITE_DESCRIPTION,
-      },
-      { name: "author", content: "House of Serendip" },
-      { property: "og:title", content: "House of Serendip" },
-      {
-        property: "og:description",
-        content: SITE_DESCRIPTION,
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),
-    ],
-    scripts: pathname === "/" ? [{ type: "application/ld+json", children: JSON.stringify(organizationSchema) }] : [],
-    links: [
-      ...(isPublic ? [{ rel: "canonical", href: SITE_ORIGIN + pathname }] : []),
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
-    ],
-  }); },
-  loader: () => getSiteCopy(),
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { title: "House of Serendip" },
+        {
+          name: "description",
+          content: SITE_DESCRIPTION,
+        },
+        { name: "author", content: "House of Serendip" },
+        { property: "og:title", content: "House of Serendip" },
+        {
+          property: "og:description",
+          content: SITE_DESCRIPTION,
+        },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+        ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),
+      ],
+      scripts:
+        pathname === "/"
+          ? [{ type: "application/ld+json", children: JSON.stringify(organizationSchema) }]
+          : [],
+      links: [
+        ...(isPublic ? [{ rel: "canonical", href: SITE_ORIGIN + pathname }] : []),
+        {
+          rel: "stylesheet",
+          href: appCss,
+        },
+        { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      ],
+    };
+  },
+  loader: async () => {
+    const [copy, catalogue] = await Promise.all([getSiteCopy(), getPublicCatalogue()]);
+    return { copy, catalogue };
+  },
   staleTime: 15_000,
   shellComponent: RootShell,
   component: RootComponent,
@@ -135,12 +143,14 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteCopyProvider copy={Route.useLoaderData()}>
-      <RetailProvider>
-        <SiteShell>
-          <Outlet />
-        </SiteShell>
-      </RetailProvider>
+      <SiteCopyProvider copy={Route.useLoaderData()?.copy}>
+        <CatalogueProvider catalogue={Route.useLoaderData()?.catalogue}>
+          <RetailProvider>
+            <SiteShell>
+              <Outlet />
+            </SiteShell>
+          </RetailProvider>
+        </CatalogueProvider>
       </SiteCopyProvider>
     </QueryClientProvider>
   );
