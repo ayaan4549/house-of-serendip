@@ -60,6 +60,14 @@ function AdminPage() {
         <TabsContent value="content" className="mt-6">
           <ContentEditor />
         </TabsContent>
+        <TabsContent value="catalogue" className="mt-6">
+          <CatalogueManager />
+        </TabsContent>
+        {session.user.role === "owner" && (
+          <TabsContent value="system" className="mt-6">
+            <SystemPanel />
+          </TabsContent>
+        )}
         <TabsContent value="modules" className="mt-6">
           <p className="mb-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
             These modules still use sample data and are being connected to the database. Nothing
