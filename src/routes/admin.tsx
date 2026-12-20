@@ -4,6 +4,7 @@ import { SignInForm, SignOutButton } from "@/modules/admin/AuthForms";
 import { ContentEditor } from "@/modules/admin/ContentEditor";
 import { CatalogueManager } from "@/modules/admin/CatalogueManager";
 import { SystemPanel } from "@/modules/admin/SystemPanel";
+import { SuppliersManager } from "@/modules/admin/SuppliersManager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSession } from "@/server/api";
 
@@ -54,6 +55,7 @@ function AdminPage() {
         <TabsList>
           <TabsTrigger value="content">Website content</TabsTrigger>
           <TabsTrigger value="catalogue">Products &amp; collections</TabsTrigger>
+          <TabsTrigger value="suppliers">Suppliers</TabsTrigger>
           {session.user.role === "owner" && <TabsTrigger value="system">System</TabsTrigger>}
           <TabsTrigger value="modules">Business modules (being connected)</TabsTrigger>
         </TabsList>
@@ -62,6 +64,9 @@ function AdminPage() {
         </TabsContent>
         <TabsContent value="catalogue" className="mt-6">
           <CatalogueManager />
+        </TabsContent>
+        <TabsContent value="suppliers" className="mt-6">
+          <SuppliersManager />
         </TabsContent>
         {session.user.role === "owner" && (
           <TabsContent value="system" className="mt-6">

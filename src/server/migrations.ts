@@ -9,6 +9,7 @@ import m004 from "../../docs/database/migrations/004_orders_finance.up.sql?raw";
 import m005 from "../../docs/database/migrations/005_backend_identity_media.up.sql?raw";
 import m006 from "../../docs/database/migrations/006_site_content_roles.up.sql?raw";
 import m007 from "../../docs/database/migrations/007_catalogue_media.up.sql?raw";
+import m008 from "../../docs/database/migrations/008_supplier_messages.up.sql?raw";
 
 export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["001_identity", m001],
@@ -18,6 +19,7 @@ export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["005_backend_identity_media", m005],
   ["006_site_content_roles", m006],
   ["007_catalogue_media", m007],
+  ["008_supplier_messages", m008],
 ];
 
 /** Splits a migration file into statements; files contain no procedures or string semicolons. */

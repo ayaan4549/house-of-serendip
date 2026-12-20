@@ -9,7 +9,7 @@ describe("migrations", () => {
   it("splits every migration into complete statements", () => {
     const all = MIGRATIONS.flatMap(([, sql]) => splitStatements(sql));
     const creates = all.filter((s) => s.startsWith("CREATE TABLE")).length;
-    expect(creates).toBe(88 + 4);
+    expect(creates).toBe(88 + 5);
     for (const s of all) {
       expect(s.endsWith(";")).toBe(false);
       expect(s.split("(").length).toBe(s.split(")").length); // balanced brackets: no statement cut in half

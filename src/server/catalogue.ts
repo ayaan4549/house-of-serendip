@@ -185,6 +185,9 @@ export async function importShowcase(user: User): Promise<{ products: number }> 
 
 // ---------------- reads ----------------
 type ProductRow = {
+  brand_name: string | null;
+  attribution_consent_at: Date | null;
+  supplier_status: string;
   id: string;
   slug: string;
   status: string;
@@ -212,7 +215,7 @@ type ProductRow = {
 
 const PRODUCT_SQL = `
   SELECT p.id, p.slug, p.status, p.mode, p.featured, p.unique_item, p.updated_at, c.slug AS collection_slug, ap.public_slug AS maker_slug, p.artisan_id,
-         ap.display_name AS artisan_name, t.title, t.description, pd.short_text, pd.variation, pd.materials, pd.dimensions, pd.colours, v.id AS variant_id, v.sku,
+         ap.display_name AS artisan_name, ap.brand_name, ap.attribution_consent_at, po.status AS supplier_status, t.title, t.description, pd.short_text, pd.variation, pd.materials, pd.dimensions, pd.colours, v.id AS variant_id, v.sku,
          (SELECT pr.amount_minor FROM prices pr JOIN price_lists pl ON pl.id = pr.price_list_id AND pl.channel = 'retail'
            WHERE pr.variant_id = v.id AND pr.status = 'approved' AND pr.min_quantity = 1 AND pr.valid_from <= UTC_TIMESTAMP(6)
              AND (pr.valid_until IS NULL OR pr.valid_until > UTC_TIMESTAMP(6)) ORDER BY pr.valid_from DESC LIMIT 1) AS retail_minor,
@@ -223,6 +226,7 @@ const PRODUCT_SQL = `
     FROM products p
     JOIN collections c ON c.id = p.collection_id
     JOIN artisan_profiles ap ON ap.organisation_id = p.artisan_id
+    JOIN organisations po ON po.id = p.artisan_id
     JOIN product_translations t ON t.product_id = p.id AND t.locale = 'en'
     LEFT JOIN product_details pd ON pd.product_id = p.id AND pd.locale = 'en'
     JOIN variants v ON v.id = (SELECT v2.id FROM variants v2 WHERE v2.product_id = p.id ORDER BY v2.created_at LIMIT 1)`;
@@ -291,7 +295,7 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
   );
   const rows = await db().rows<ProductRow>(
     PRODUCT_SQL +
-      " WHERE p.status = 'published' AND c.status IN ('published','upcoming') ORDER BY p.featured DESC, t.title",
+      " WHERE p.status = 'published' AND po.status = 'approved' AND c.status IN ('published','upcoming') ORDER BY p.featured DESC, t.title",
   );
   const media = await mediaFor(rows.map((r) => r.id));
   const products: Product[] = rows
@@ -316,6 +320,10 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
         ...(r.colours ? { colours: r.colours } : {}),
         gallery: images.map((m, i) => ({ src: m.url, label: `${r.title} — image ${i + 1}` })),
         ...(r.mode === "verified" ? { available: Number(r.available ?? 0) } : {}),
+        // A genuine supplier brand is shown only with their recorded consent.
+        ...(r.mode === "verified" && r.attribution_consent_at
+          ? { makerBrand: r.brand_name || r.artisan_name }
+          : {}),
       };
     });
   const value: PublicCatalogue = {

@@ -477,3 +477,252 @@ export const installDatabaseUpdates = createServerFn({ method: "POST" }).handler
     return { applied };
   }),
 );
+
+// ---------------- Suppliers ----------------
+const profileInput = (o: Obj) => ({
+  displayName: str(o, "displayName", 200),
+  legalName: str(o, "legalName", 200),
+  tradingName: str(o, "tradingName", 200),
+  brandName: str(o, "brandName", 200),
+  district: str(o, "district", 120),
+  phone: str(o, "phone", 60),
+  craft: str(o, "craft", 150),
+  registrationRef: str(o, "registrationRef", 150),
+  story: str(o, "story", 4100),
+  locale: str(o, "locale", 2),
+  publicConsent: o["publicConsent"] === true,
+});
+async function signedIn() {
+  const user = await currentUser();
+  if (!user) throw new Error("Please sign in.");
+  return user;
+}
+
+export const registerSupplierAccount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      email: str(o, "email", 254),
+      password: str(o, "password", 256),
+      profile: profileInput(obj(o["profile"])),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { registerSupplier } = await import("./suppliers");
+      await registerSupplier(data.email, data.password, data.profile);
+      // Sign the new supplier straight in (suppliers do not need an authenticator app).
+      const { login, SESSION_COOKIE } = await import("./auth");
+      const { token } = await login(
+        data.email,
+        data.password,
+        "",
+        getRequestIP({ xForwardedFor: true }) ?? "unknown",
+      );
+      setCookie(SESSION_COOKIE, token, {
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "strict",
+        maxAge: 8 * 60 * 60,
+      });
+      return true;
+    }),
+  );
+
+export const getSupplierDashboard = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const { supplierDashboard } = await import("./suppliers");
+    return supplierDashboard(await signedIn());
+  }),
+);
+
+export const updateSupplierProfile = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => profileInput(obj(d)))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { updateOwnProfile } = await import("./suppliers");
+      await updateOwnProfile(await signedIn(), data);
+      return true;
+    }),
+  );
+
+export const submitSupplierApplication = createServerFn({ method: "POST" }).handler(async () =>
+  catalogueSafely(async () => {
+    sameOrigin();
+    const { submitApplication } = await import("./suppliers");
+    await submitApplication(await signedIn());
+    return true;
+  }),
+);
+
+export const uploadSupplierDocument = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { kind: str(o, "kind", 60), base64: str(o, "base64", 6_000_000) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { uploadVerificationDocument } = await import("./suppliers");
+      await uploadVerificationDocument(await signedIn(), data.kind, data.base64);
+      return true;
+    }),
+  );
+
+export const acceptSupplierAgreement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { acceptAgreement } = await import("./suppliers");
+      await acceptAgreement(await signedIn(), data.id);
+      return true;
+    }),
+  );
+
+export const submitSupplierProduct = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      title: str(o, "title", 200),
+      description: str(o, "description", 5100),
+      collection: str(o, "collection", 120),
+      materials: str(o, "materials", 700),
+      dimensions: str(o, "dimensions", 300),
+      proposedMinor: int(o, "proposedMinor"),
+      currency: str(o, "currency", 3),
+      quantity: int(o, "quantity"),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { submitProduct } = await import("./suppliers");
+      return submitProduct(await signedIn(), data);
+    }),
+  );
+
+export const addSupplierProductPhoto = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { id: str(o, "id", 36), base64: str(o, "base64", 6_000_000) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { addSubmissionPhoto } = await import("./suppliers");
+      await addSubmissionPhoto(await signedIn(), data.id, data.base64);
+      return true;
+    }),
+  );
+
+export const getPrivateMedia = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      const { privateMedia } = await import("./suppliers");
+      return privateMedia(await signedIn(), data.id);
+    }),
+  );
+
+export const sendSupplierMessage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      body: str(o, "body", 4100),
+      artisanId: typeof o["artisanId"] === "string" ? str(o, "artisanId", 36) : undefined,
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { sendMessage } = await import("./suppliers");
+      await sendMessage(await signedIn(), data.body, data.artisanId);
+      return true;
+    }),
+  );
+
+export const markSupplierNotificationsRead = createServerFn({ method: "POST" }).handler(async () =>
+  catalogueSafely(async () => {
+    sameOrigin();
+    const { markNotificationsRead } = await import("./suppliers");
+    await markNotificationsRead(await signedIn());
+    return true;
+  }),
+);
+
+export const getAdminSuppliers = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const { adminSuppliers } = await import("./suppliers");
+    return adminSuppliers(await staff());
+  }),
+);
+
+export const getAdminSupplier = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      const { adminSupplierDetail } = await import("./suppliers");
+      return adminSupplierDetail(await staff(), data.id);
+    }),
+  );
+
+export const decideSupplierAccount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      decision: str(o, "decision", 20),
+      reason: str(o, "reason", 2100),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { decideSupplier } = await import("./suppliers");
+      await decideSupplier(await staff(), data.id, data.decision, data.reason);
+      return true;
+    }),
+  );
+
+export const createSupplierAgreement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      arrangement: str(o, "arrangement", 20),
+      currency: str(o, "currency", 3),
+      effectiveFrom: str(o, "effectiveFrom", 10),
+      terms: str(o, "terms", 20100),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { createAgreement } = await import("./suppliers");
+      await createAgreement(await staff(), data.id, data);
+      return true;
+    }),
+  );
+
+export const decideSupplierSubmission = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      decision: str(o, "decision", 20),
+      reason: str(o, "reason", 2100),
+      agreedMinor: typeof o["agreedMinor"] === "number" ? int(o, "agreedMinor") : undefined,
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { decideSubmission } = await import("./suppliers");
+      await decideSubmission(await staff(), data.id, data.decision, data.reason, data.agreedMinor);
+      return true;
+    }),
+  );
