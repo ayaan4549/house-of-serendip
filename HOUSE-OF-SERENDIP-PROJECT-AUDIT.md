@@ -261,3 +261,7 @@ Owner created PocketBase v0.40.4 through existing Hostinger plan; hPanel active,
 
 ### Stage 9D — owner-only email preparation (20 Dec 2026)
 Resend server-only test adapter added, default disabled and restricted to one configured owner-controlled recipient, with fixed test templates and provider idempotency key. 4 new local mock tests, 25/25 backend tests and strict backend TypeScript passed. No live email or public route; no secrets stored. Read-only hPanel reconfirmed active empty PocketBase; batch API/rate limiting enabled, backup UI available but no backups. Hostinger clarification requested; protected staging and hook/recovery capability not confirmed. No schema or hosting changes, no deployment, real data or payments. See docs/STAGE-9D-OWNER-TEST-EMAIL.md.
+
+
+### Stage 9E — private staging candidate (20 Dec 2026)
+Hostinger assistant confirmed separate Node app and PocketBase capacity, but managed hooks, atomic custom logic, isolated recovery and security update policy remain unverified. Staging-only fail-closed SSR gate and same-host read-only database health probe added; no real data or write routes. 27/27 local backend tests, app typecheck/build and built-server route access tests passed. Deployment candidate separate from public branch. See docs/STAGE-9E-PRIVATE-STAGING.md.

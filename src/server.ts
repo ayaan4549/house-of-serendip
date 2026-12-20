@@ -1,4 +1,5 @@
 import "./lib/error-capture";
+import { stagingGate, stagingHealth } from "./lib/staging-gate";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -47,6 +48,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 function withStagingHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set("X-Robots-Tag", "noindex, nofollow");
+  headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
@@ -55,6 +57,9 @@ function withStagingHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const gate = stagingGate(request);
+      if (gate) return withStagingHeaders(gate);
+      if (new URL(request.url).pathname === "/__hos-staging/health") return withStagingHeaders(await stagingHealth(request));
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withStagingHeaders(await normalizeCatastrophicSsrResponse(response));
