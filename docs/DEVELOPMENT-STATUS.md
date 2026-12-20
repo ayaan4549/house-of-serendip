@@ -34,7 +34,7 @@ Next in order: products and collections → suppliers and the supplier portal (w
 |---|---|
 | `DATABASE_URL` | Added automatically by Hostinger when a MySQL database is connected to the app (preferred) |
 | `HOS_DB_HOST`, `HOS_DB_PORT`, `HOS_DB_NAME`, `HOS_DB_USER`, `HOS_DB_PASSWORD` | Alternative to `DATABASE_URL` |
-| `HOS_APP_SECRET` | Random text, at least 32 characters. Encrypts two-step sign-in secrets. Never change it after setup. |
+| `HOS_APP_SECRET` | Random letters and numbers, at least 20 characters. Encrypts two-step sign-in secrets. Never change it after setup. |
 | `HOS_SETUP_CODE` | Random text, at least 16 characters. Only used on `/setup`. |
 | `HOS_STAGING`, `HOS_STAGING_HOST`, `HOS_STAGING_PASSWORD` | Private staging only (`HOS_STAGING=1`). Never set on the live site. |
 | `HOS_PUBLIC_DISCOVERY` | Live site only, when search indexing is approved. |

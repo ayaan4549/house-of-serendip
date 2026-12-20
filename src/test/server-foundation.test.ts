@@ -67,7 +67,7 @@ describe("staging gate", () => {
     expect(stagingConfigIssue(new Request("http://127.0.0.1:3000/"), env)).toBe(
       "request-host-mismatch",
     );
-    expect(stagingConfigIssue(req, { ...env, HOS_STAGING_PASSWORD: "short" })).toBe(
+    expect(stagingConfigIssue(req, { ...env, HOS_STAGING_PASSWORD: "tooshort" })).toBe(
       "password-configuration",
     );
   });

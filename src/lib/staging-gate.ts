@@ -55,7 +55,7 @@ export function stagingConfigIssue(
   const password = cleanSecret(env["HOS_STAGING_PASSWORD"]);
   if (!hostPattern.test(host)) return "host-configuration";
   if (!requestHosts(request).includes(host)) return "request-host-mismatch";
-  if (!/^\S{32,128}$/.test(password)) return "password-configuration";
+  if (!/^\S{20,128}$/.test(password)) return "password-configuration";
   return null;
 }
 let lastReportedIssue: ReturnType<typeof stagingConfigIssue> = null;

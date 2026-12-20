@@ -32,7 +32,7 @@ const same = (a: string, b: string) =>
 
 function appKey(purpose: string): Buffer {
   const secret = cleanSecret(process.env["HOS_APP_SECRET"]);
-  if (secret.length < 32) throw new Error("HOS_APP_SECRET must be set (at least 32 characters)");
+  if (secret.length < 20) throw new Error("HOS_APP_SECRET must be set (at least 20 characters)");
   return Buffer.from(hkdfSync("sha256", secret, "house-of-serendip", purpose, 32));
 }
 
