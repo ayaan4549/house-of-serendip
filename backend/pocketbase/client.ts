@@ -27,8 +27,8 @@ export class PocketBasePilotRead {
   this.transport=transport;
   const url=new URL(origin);
   if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw Error('Invalid database origin');
-  // Actual hosting origin intentionally fixed; tests use injected mock fetch.
-  if(url.origin!=='https://houseofserendip.com')throw Error('Unapproved database origin');
+  // Dedicated Stage 9E pilot only. Never query the official storefront database.
+  if(url.origin!=='https://moral-lemonchiffon-crow-01.hostingersite.com')throw Error('Unapproved database origin');
   this.base=url;
  }
  async #list(collection:Collection,fields:string,token?:string,filter?:string){

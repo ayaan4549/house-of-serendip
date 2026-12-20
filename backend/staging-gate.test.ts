@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stagingGate, stagingHealth } from "../src/lib/staging-gate.ts";
+import { stagingConfigIssue, stagingGate, stagingHealth } from "../src/lib/staging-gate.ts";
 const host="synthetic-test.hostingersite.com";
 const password="test-fixture-only-no-real-password-123";
 const env={HOS_STAGING_HOST:host,HOS_STAGING_PASSWORD:password};
@@ -36,4 +36,11 @@ test("managed Hostinger PocketBase health response uses code, not status",async(
    assert.equal((await stagingHealth(auth,env,async()=>Response.json(value))).status,503);
  }
  assert.equal((await stagingHealth(auth,env,async()=>Response.json({code:200},{status:503}))).status,503);
+});
+
+test("safe diagnostic distinguishes configuration failures without exposing any values",()=>{
+ assert.equal(stagingConfigIssue(req(),{}),"host-configuration");
+ assert.equal(stagingConfigIssue(req(undefined,"houseofserendip.com"),env),"request-host-mismatch");
+ assert.equal(stagingConfigIssue(req(),{...env,HOS_STAGING_PASSWORD:"short"}),"password-configuration");
+ assert.equal(stagingConfigIssue(req(),env),null);
 });

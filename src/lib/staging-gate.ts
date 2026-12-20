@@ -7,11 +7,27 @@ const denied = () => new Response("Private staging — owner authentication requ
   status:401, headers:{"WWW-Authenticate":'Basic realm="House of Serendip private staging", charset="UTF-8"'},
 });
 const digest=(v:string)=>createHash("sha256").update(v).digest();
-export function stagingGate(request:Request,env:StagingEnv=process.env):Response|null {
+// Only a fixed diagnostic category is logged; never log env values or credentials.
+export function stagingConfigIssue(request:Request,env:StagingEnv):"host-configuration"|"request-host-mismatch"|"password-configuration"|null {
   const host=env["HOS_STAGING_HOST"]??"";
   const password=env["HOS_STAGING_PASSWORD"]??"";
-  // Temporary Hostinger domain only; fail closed if staged code ever reaches the public domain.
-  if(!hostPattern.test(host)||new URL(request.url).hostname!==host||!/^\S{32,128}$/.test(password))return locked();
+  if(!hostPattern.test(host))return "host-configuration";
+  if(new URL(request.url).hostname!==host)return "request-host-mismatch";
+  if(!/^\S{32,128}$/.test(password))return "password-configuration";
+  return null;
+}
+let lastReportedIssue:ReturnType<typeof stagingConfigIssue>=null;
+export function stagingGate(request:Request,env:StagingEnv=process.env):Response|null {
+  const password=env["HOS_STAGING_PASSWORD"]??"";
+  // Fail closed; logs disclose only configuration category once per changed issue.
+  const issue=stagingConfigIssue(request,env);
+  if(issue){
+    if(env===process.env && issue!==lastReportedIssue){
+      lastReportedIssue=issue;
+      console.warn("[hos-staging] configuration blocked:",issue);
+    }
+    return locked();
+  }
   const auth=request.headers.get("authorization")??"";
   if(!/^Basic [A-Za-z0-9+/=]{1,512}$/.test(auth))return denied();
   const supplied=Buffer.from(auth.slice(6),"base64").toString("utf8");

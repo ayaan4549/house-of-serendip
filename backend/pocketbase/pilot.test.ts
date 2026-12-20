@@ -22,7 +22,8 @@ test('role assignment, activation, and approval cannot be client-written',()=>{
  for(const c of pilotSchema.filter(c=>c.name!=='hos_public_products'))assert(c.viewRule?.includes('@request.auth.id'));
 });
 test('supplier projection filters scoped account and strips any sensitive returned fields',async()=>{
- const client=new PocketBasePilotRead('https://houseofserendip.com',fakeFetch([{id:'testrecord00001',name:'Test item',category:'batik',quantity:3,proposed_minor:900,currency:'GBP',status:'submitted',landed_minor:2000,customer:'private',price_minor:3000}],(url,init)=>{
+ const client=new PocketBasePilotRead('https://moral-lemonchiffon-crow-01.hostingersite.com',fakeFetch([{id:'testrecord00001',name:'Test item',category:'batik',quantity:3,proposed_minor:900,currency:'GBP',status:'submitted',landed_minor:2000,customer:'private',price_minor:3000}],(url,init)=>{
+  assert.equal(url.origin,'https://moral-lemonchiffon-crow-01.hostingersite.com');
   assert.equal(url.searchParams.get('filter'),'supplier.account = "supplier0000001"');
   assert.equal(init?.redirect,'error');assert.equal(init?.cache,'no-store');
   assert.equal(new Headers(init?.headers).get('Authorization'),'synthetic-token');
@@ -34,10 +35,12 @@ test('supplier projection filters scoped account and strips any sensitive return
  await assert.rejects(client.supplierProducts('synthetic-token','" || true'));
 });
 test('origin restriction, no redirects and malformed database response fail closed',async()=>{
- assert.throws(()=>new PocketBasePilotRead('https://houseofserendip.com.evil.invalid'));
+ assert.throws(()=>new PocketBasePilotRead('https://houseofserendip.com'));
+ assert.throws(()=>new PocketBasePilotRead('https://moral-lemonchiffon-crow-01.hostingersite.com.evil.invalid'));
+ assert.throws(()=>new PocketBasePilotRead('https://other.hostingersite.com'));
  assert.throws(()=>new PocketBasePilotRead('http://houseofserendip.com'));
- const client=new PocketBasePilotRead('https://houseofserendip.com',fakeFetch([{name:'unapproved'}]));
+ const client=new PocketBasePilotRead('https://moral-lemonchiffon-crow-01.hostingersite.com',fakeFetch([{name:'unapproved'}]));
  await assert.rejects(client.publicProducts());
- const deny=new PocketBasePilotRead('https://houseofserendip.com',async()=>new Response(null,{status:403}));
+ const deny=new PocketBasePilotRead('https://moral-lemonchiffon-crow-01.hostingersite.com',async()=>new Response(null,{status:403}));
  await assert.rejects(deny.publicProducts());
 });
