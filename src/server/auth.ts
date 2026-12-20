@@ -305,7 +305,7 @@ export function setupCodeMatches(code: string): boolean {
 }
 
 export async function accountCount(): Promise<number> {
-  const [r] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM accounts");
+  const [r] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM accounts WHERE status <> 'pending'");
   return Number(r?.n ?? 0);
 }
 
@@ -325,8 +325,25 @@ export async function createFirstOwner(
   const secret = randomBytes(20);
   const encrypted = Buffer.from(encryptMfa(secret, appKey("mfa")));
   await tx(async (d) => {
-    const [n] = await d.rows<{ n: number }>("SELECT COUNT(*) AS n FROM accounts FOR UPDATE");
-    if (Number(n?.n) > 0) throw new AuthError("An owner account already exists.");
+    const accounts = await d.rows<{ id: string; status: string }>("SELECT id, status FROM accounts FOR UPDATE");
+    if (accounts.length > 1 || (accounts.length === 1 && accounts[0]!.status !== "pending")) {
+      throw new AuthError("An owner account already exists.");
+    }
+    if (accounts.length === 1) {
+      // Setup was started but never confirmed: refresh that unfinished owner instead of adding another.
+      const pendingId = accounts[0]!.id;
+      await d.exec(
+        "UPDATE accounts SET email = ?, password_hash = ?, auth_version = auth_version + 1 WHERE id = ? AND status = 'pending'",
+        [email, hash, pendingId],
+      );
+      const r = await d.exec(
+        "UPDATE mfa_credentials SET encrypted_secret = ?, last_accepted_step = NULL WHERE account_id = ? AND verified_at IS NULL AND revoked_at IS NULL",
+        [encrypted, pendingId],
+      );
+      if (r.affectedRows !== 1) throw new AuthError("An owner account already exists.");
+      await audit(d, pendingId, null, "setup.owner_restarted", "account", pendingId, "success");
+      return;
+    }
     const org = randomUUID(),
       id = randomUUID();
     await d.exec(
