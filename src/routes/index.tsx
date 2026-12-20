@@ -1,4 +1,4 @@
-import { WEBSITE_COPY } from "@/modules/content/website-copy";
+import { useSiteCopy } from "@/modules/content/site-copy-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, HandHeart, Globe2, Sprout } from "lucide-react";
 import hero from "@/assets/hero-1600.webp";
@@ -13,6 +13,7 @@ export const Route = createFileRoute("/")({ component: Home });
 const cta =
   "inline-flex min-h-12 items-center justify-center gap-2 bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-teal-deep";
 function Home() {
+  const WEBSITE_COPY = useSiteCopy();
   return (
     <main>
       <section className="relative isolate overflow-hidden bg-teal-deep text-primary-foreground">

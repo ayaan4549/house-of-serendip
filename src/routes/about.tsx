@@ -1,4 +1,4 @@
-import { WEBSITE_COPY } from "@/modules/content/website-copy";
+import { useSiteCopy } from "@/modules/content/site-copy-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Section } from "@/components/site/bits";
 import coast from "@/assets/story-coast.jpg";
@@ -6,6 +6,7 @@ import coast from "@/assets/story-coast.jpg";
 export const Route = createFileRoute("/about")({ component: About });
 
 function About() {
+  const WEBSITE_COPY = useSiteCopy();
   return (
     <main>
       <PageHero

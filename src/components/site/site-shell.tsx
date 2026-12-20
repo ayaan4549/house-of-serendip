@@ -1,4 +1,4 @@
-import { WEBSITE_COPY } from "@/modules/content/website-copy";
+import { useSiteCopy } from "@/modules/content/site-copy-context";
 import { BasketLink } from "@/modules/commerce/RetailViews";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
@@ -12,6 +12,7 @@ const nav = [
   { to: "/wholesale", label: "Trade" },
 ] as const;
 export function SiteShell({ children }: { children: ReactNode }) {
+  const WEBSITE_COPY = useSiteCopy();
   const [open, setOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const collections = visibleCollections();

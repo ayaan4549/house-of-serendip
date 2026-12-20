@@ -1,9 +1,6 @@
 import "./lib/error-capture";
-<<<<<<< HEAD
-import { stagingGate, stagingHealth } from "./lib/staging-gate";
-=======
+import { stagingActive, stagingGate, stagingHealth } from "./lib/staging-gate";
 import { discoveryEnabled, publicPath, robotsText, sitemapXml, llmsText, SITE_ORIGIN } from "./lib/discovery";
->>>>>>> origin/review/hostinger-discovery-performance
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -51,12 +48,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Keep staging pages out of search results and apply baseline response security even to errors.
 function withStagingHeaders(response: Response, discoverable = false): Response {
   const headers = new Headers(response.headers);
-<<<<<<< HEAD
-  headers.set("X-Robots-Tag", "noindex, nofollow");
-  headers.set("Cache-Control", "private, no-store");
-=======
   headers.set("X-Robots-Tag", discoverable && response.status === 200 ? "index, follow" : "noindex, nofollow");
->>>>>>> origin/review/hostinger-discovery-performance
+  // Private staging responses must never be cached by shared proxies.
+  if (stagingActive()) headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
@@ -65,13 +59,14 @@ function withStagingHeaders(response: Response, discoverable = false): Response 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-<<<<<<< HEAD
-      const gate = stagingGate(request);
-      if (gate) return withStagingHeaders(gate);
-      if (new URL(request.url).pathname === "/__hos-staging/health") return withStagingHeaders(await stagingHealth(request));
-=======
       const url = new URL(request.url);
-      const enabled = discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
+      // The staging gate is active only on deployments that set HOS_STAGING=1.
+      if (stagingActive()) {
+        const gate = stagingGate(request);
+        if (gate) return withStagingHeaders(gate);
+        if (url.pathname === "/__hos-staging/health") return withStagingHeaders(await stagingHealth(request));
+      }
+      const enabled = !stagingActive() && discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
       if (request.method === "GET" || request.method === "HEAD") {
         const resources: Record<string, [string, string]> = {
           "/robots.txt": [robotsText(enabled), "text/plain; charset=utf-8"],
@@ -88,7 +83,6 @@ export default {
           }), enabled);
         }
       }
->>>>>>> origin/review/hostinger-discovery-performance
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);

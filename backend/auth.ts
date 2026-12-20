@@ -21,7 +21,7 @@ export async function passwordHash(password:string):Promise<string> {
   const key=await derive(password,salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024}) as Buffer;
   return 'scrypt-v1:'+salt.toString('hex')+':'+key.toString('hex');
 }
-async function verifyPassword(password:string, stored:string) {
+export async function verifyPassword(password:string, stored:string) {
   if (typeof password!=='string' || Buffer.byteLength(password)>256 || !/^scrypt-v1:[0-9a-f]{32}:[0-9a-f]{128}$/.test(stored)) return false;
   const [,salt,key]=stored.split(':');
   const actual=await derive(password,Buffer.from(salt!,'hex'),64,{N:32768,r:8,p:1,maxmem:64*1024*1024}) as Buffer;
@@ -33,7 +33,7 @@ export function encryptMfa(secret:Buffer,key:Buffer) {
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
   return Buffer.concat([iv,cipher.update(secret),cipher.final(),cipher.getAuthTag()]).toString('base64url');
 }
-function decryptMfa(value:string,key:Buffer) {
+export function decryptMfa(value:string,key:Buffer) {
   const blob=Buffer.from(value,'base64url');
   const cipher=createDecipheriv('aes-256-gcm',key,blob.subarray(0,12));
   cipher.setAuthTag(blob.subarray(-16));

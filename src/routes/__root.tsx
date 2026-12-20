@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 
 import { RetailProvider } from "@/modules/commerce/RetailProvider";
 import { SiteShell } from "@/components/site/site-shell";
+import { SiteCopyProvider } from "@/modules/content/site-copy-context";
+import { getSiteCopy } from "@/server/api";
 import { publicPath, SITE_ORIGIN, SITE_DESCRIPTION, organizationSchema } from "../lib/discovery";
 import appCss from "../styles.css?url";
 
@@ -105,6 +107,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }); },
+  loader: () => getSiteCopy(),
+  staleTime: 15_000,
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -131,11 +135,13 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <SiteCopyProvider copy={Route.useLoaderData()}>
       <RetailProvider>
         <SiteShell>
           <Outlet />
         </SiteShell>
       </RetailProvider>
+      </SiteCopyProvider>
     </QueryClientProvider>
   );
 }

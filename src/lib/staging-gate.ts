@@ -8,11 +8,22 @@ const denied = () => new Response("Private staging — owner authentication requ
 });
 const digest=(v:string)=>createHash("sha256").update(v).digest();
 // Only a fixed diagnostic category is logged; never log env values or credentials.
+/** Staging protection applies only to deployments explicitly marked HOS_STAGING=1. */
+export function stagingActive(env:StagingEnv=process.env):boolean { return env["HOS_STAGING"]==="1"; }
+// Hostinger's proxy may hand Node an internal URL; compare the public host it forwards as well.
+function requestHosts(request:Request):string[] {
+  const hosts=[new URL(request.url).hostname];
+  for (const name of ["x-forwarded-host","host"]) {
+    const value=(request.headers.get(name)??"").split(",")[0]!.trim().toLowerCase().replace(/:\d+$/,"");
+    if (value) hosts.push(value);
+  }
+  return hosts;
+}
 export function stagingConfigIssue(request:Request,env:StagingEnv):"host-configuration"|"request-host-mismatch"|"password-configuration"|null {
-  const host=env["HOS_STAGING_HOST"]??"";
+  const host=(env["HOS_STAGING_HOST"]??"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/+$/,"");
   const password=env["HOS_STAGING_PASSWORD"]??"";
   if(!hostPattern.test(host))return "host-configuration";
-  if(new URL(request.url).hostname!==host)return "request-host-mismatch";
+  if(!requestHosts(request).includes(host))return "request-host-mismatch";
   if(!/^\S{32,128}$/.test(password))return "password-configuration";
   return null;
 }
@@ -37,7 +48,7 @@ export async function stagingHealth(request:Request,env:StagingEnv=process.env,t
   const gate=stagingGate(request,env);
   if(gate)return gate;
   if(request.method!=="GET")return new Response("Method not allowed",{status:405});
-  const origin="https://"+env["HOS_STAGING_HOST"];
+  const origin="https://"+(env["HOS_STAGING_HOST"]??"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/+$/,"");
   let database="unavailable";
   try {
     const r=await transport(origin+"/api/health",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(4000)});
