@@ -81,3 +81,14 @@ describe("database configuration", () => {
     ).toBe(true);
   });
 });
+
+describe("secret cleaning", () => {
+  it("strips quotes and stray whitespace that hosting panels add", async () => {
+    const { cleanSecret, stagingConfigIssue } = await import("@/lib/staging-gate");
+    const pw = "A".repeat(40);
+    expect(cleanSecret(`"${pw}"\n`)).toBe(pw);
+    expect(cleanSecret(` '${pw}' `)).toBe(pw);
+    const req = new Request("https://moral-lemonchiffon-crow-01.hostingersite.com/");
+    expect(stagingConfigIssue(req, { HOS_STAGING_HOST: "moral-lemonchiffon-crow-01.hostingersite.com", HOS_STAGING_PASSWORD: `"${pw}"\n` })).toBeNull();
+  });
+});

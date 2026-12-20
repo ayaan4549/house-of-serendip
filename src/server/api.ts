@@ -9,6 +9,7 @@ import {
   setCookie,
 } from "@tanstack/react-start/server";
 import { WEBSITE_COPY } from "@/modules/content/website-copy";
+import { cleanSecret } from "@/lib/staging-gate";
 
 type Obj = Record<string, unknown>;
 const obj = (d: unknown): Obj => {
@@ -135,8 +136,8 @@ export const getSetupStatus = createServerFn({ method: "GET" }).handler(async ()
     const env = process.env;
     const ready = {
       database: dbConfigured(),
-      appSecret: (env["HOS_APP_SECRET"] ?? "").length >= 32,
-      setupCode: (env["HOS_SETUP_CODE"] ?? "").length >= 16,
+      appSecret: cleanSecret(env["HOS_APP_SECRET"]).length >= 32,
+      setupCode: cleanSecret(env["HOS_SETUP_CODE"]).length >= 16,
     };
     if (!ready.database)
       return {

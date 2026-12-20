@@ -1,5 +1,6 @@
 // Database-backed authentication: scrypt passwords, hashed session tokens, TOTP MFA for
 // staff roles, per-account and per-source throttling, and audited sign-in events.
+import { cleanSecret } from "../lib/staging-gate";
 import { createHash, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { decryptMfa, encryptMfa, passwordHash, totp, verifyPassword } from "../../backend/auth";
 import { db, tx, type Db } from "./db";
@@ -30,7 +31,7 @@ const same = (a: string, b: string) =>
   a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 function appKey(purpose: string): Buffer {
-  const secret = process.env["HOS_APP_SECRET"] ?? "";
+  const secret = cleanSecret(process.env["HOS_APP_SECRET"]);
   if (secret.length < 32) throw new Error("HOS_APP_SECRET must be set (at least 32 characters)");
   return Buffer.from(hkdfSync("sha256", secret, "house-of-serendip", purpose, 32));
 }
@@ -295,7 +296,7 @@ export function requireRole(user: User | null, roles: readonly Role[]): User {
 
 // ---- First-owner setup -------------------------------------------------------------
 export function setupCodeMatches(code: string): boolean {
-  const expected = process.env["HOS_SETUP_CODE"] ?? "";
+  const expected = cleanSecret(process.env["HOS_SETUP_CODE"]);
   return (
     expected.length >= 16 &&
     typeof code === "string" &&
