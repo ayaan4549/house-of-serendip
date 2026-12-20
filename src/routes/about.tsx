@@ -17,7 +17,7 @@ function About() {
         <div className="grid items-center gap-10 md:grid-cols-2">
           <img
             className="aspect-[5/4] w-full object-cover"
-            src={coast}
+            src={coast} loading="lazy" decoding="async"
             alt="Illustrative Sri Lankan landscape"
           />
           <div>

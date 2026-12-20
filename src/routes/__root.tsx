@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 
 import { RetailProvider } from "@/modules/commerce/RetailProvider";
 import { SiteShell } from "@/components/site/site-shell";
+import { publicPath, SITE_ORIGIN, SITE_DESCRIPTION, organizationSchema } from "../lib/discovery";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -72,33 +73,38 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => {
+    const pathname = matches.at(-1)?.pathname ?? "";
+    const isPublic = publicPath(pathname);
+    return ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "House of Serendip" },
       {
         name: "description",
-        content: "House of Serendip development showcase. Simulated orders only. No real payments.",
+        content: SITE_DESCRIPTION,
       },
       { name: "author", content: "House of Serendip" },
       { property: "og:title", content: "House of Serendip" },
       {
         property: "og:description",
-        content: "House of Serendip development showcase. Simulated orders only. No real payments.",
+        content: SITE_DESCRIPTION,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex, nofollow" },
+      ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),
     ],
+    scripts: pathname === "/" ? [{ type: "application/ld+json", children: JSON.stringify(organizationSchema) }] : [],
     links: [
+      ...(isPublic ? [{ rel: "canonical", href: SITE_ORIGIN + pathname }] : []),
       {
         rel: "stylesheet",
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
-  }),
+  }); },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

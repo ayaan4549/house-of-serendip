@@ -7,9 +7,9 @@ import { MAKERS } from "@/data/makers";
 export const Route = createFileRoute("/collections/$slug")({
   validateSearch: (
     input: Record<string, unknown>,
-  ): Pick<CatalogueFilters, "q" | "sort" | "material"> => {
+  ): Partial<Pick<CatalogueFilters, "q" | "sort" | "material">> => {
     const { q, sort, material } = parseFilters(input);
-    return { q, sort, ...(material ? { material } : {}) };
+    return { ...(q ? { q } : {}), ...(sort !== "featured" ? { sort } : {}), ...(material ? { material } : {}) };
   },
   loader: async ({ params }) => {
     const collection = getCollection(params.slug);
@@ -40,15 +40,6 @@ export const Route = createFileRoute("/collections/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "website" },
-        { name: "robots", content: "noindex, nofollow" },
-      ],
-      links: [
-        {
-          rel: "canonical",
-          href:
-            "https://venerable-deeppink-termite-14.hostingersite.com/collections/" +
-            collection.slug,
-        },
       ],
     };
   },
@@ -73,7 +64,7 @@ function CollectionRoute() {
   return (
     <CollectionPage
       {...data}
-      filters={{ ...search, category: data.collection.id }}
+      filters={parseFilters({ ...search, category: data.collection.id })}
       update={(changes) => {
         const { q, sort, material } = changes;
         void navigate({

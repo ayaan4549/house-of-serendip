@@ -1,7 +1,8 @@
 import { WEBSITE_COPY } from "@/modules/content/website-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, HandHeart, Globe2, Sprout } from "lucide-react";
-import hero from "@/assets/hero.jpg";
+import hero from "@/assets/hero-1600.webp";
+import heroSmall from "@/assets/hero-800.webp";
 import coast from "@/assets/story-coast.jpg";
 import { PRODUCTS } from "@/data/products";
 import { visibleCollections, collectionCopy } from "@/modules/catalogue/collections";
@@ -17,6 +18,8 @@ function Home() {
       <section className="relative isolate overflow-hidden bg-teal-deep text-primary-foreground">
         <img
           src={hero}
+          srcSet={`${heroSmall} 800w, ${hero} 1536w`}
+          sizes="100vw"
           alt="Illustrative arrangement of Sri Lankan-inspired textiles, baskets and carved objects"
           className="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_center]"
           fetchPriority="high"
@@ -76,7 +79,7 @@ function Home() {
                     <img
                       src={c.image}
                       alt={copy.imageAlt ?? copy.title}
-                      loading="lazy"
+                      loading="lazy" decoding="async"
                       className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
@@ -102,7 +105,7 @@ function Home() {
           <img
             src={coast}
             alt="Illustrative Sri Lankan coastal landscape"
-            loading="lazy"
+            loading="lazy" decoding="async"
             className="aspect-[5/4] w-full object-cover"
           />
           <div className="lg:px-10">
@@ -147,7 +150,7 @@ function Home() {
                   src={m.image}
                   alt={m.title + " — illustrative scene"}
                   className="aspect-[4/3] w-full object-cover"
-                  loading="lazy"
+                  loading="lazy" decoding="async"
                 />
                 <h3 className="mt-4 text-2xl">{m.craft}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
