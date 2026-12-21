@@ -16,7 +16,13 @@ export function ShowcaseBadge({ className }: { className?: string }) {
   );
 }
 
-export function DemoTag({ children = "Illustrative demo", className }: { children?: ReactNode; className?: string }) {
+export function DemoTag({
+  children = "Illustrative demo",
+  className,
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -29,7 +35,15 @@ export function DemoTag({ children = "Illustrative demo", className }: { childre
   );
 }
 
-export function Notice({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function Notice({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
@@ -87,10 +101,17 @@ export function SectionHeading({
 }) {
   return (
     <div className={cn("max-w-2xl", className)}>
-      {eyebrow ? <p className={cn("eyebrow", onDark ? "text-gold" : "text-gold-deep")}>{eyebrow}</p> : null}
+      {eyebrow ? (
+        <p className={cn("eyebrow", onDark ? "text-gold" : "text-gold-deep")}>{eyebrow}</p>
+      ) : null}
       <h2 className="mt-3 text-4xl leading-[1.08] md:text-5xl">{title}</h2>
       {intro ? (
-        <p className={cn("mt-4 text-base leading-relaxed md:text-lg", onDark ? "text-primary-foreground/80" : "text-muted-foreground")}>
+        <p
+          className={cn(
+            "mt-4 text-base leading-relaxed md:text-lg",
+            onDark ? "text-primary-foreground/80" : "text-muted-foreground",
+          )}
+        >
           {intro}
         </p>
       ) : null}
@@ -98,13 +119,25 @@ export function SectionHeading({
   );
 }
 
-export function PageHero({ eyebrow, title, intro }: { eyebrow: string; title: string; intro?: ReactNode }) {
+export function PageHero({
+  eyebrow,
+  title,
+  intro,
+}: {
+  eyebrow: string;
+  title: string;
+  intro?: ReactNode;
+}) {
   return (
     <div className="border-b bg-secondary/55">
       <div className="mx-auto w-full max-w-6xl px-5 py-12 md:px-8 md:py-20">
         <p className="eyebrow text-gold-deep">{eyebrow}</p>
         <h1 className="mt-3 max-w-3xl text-5xl leading-[1.04] md:text-6xl">{title}</h1>
-        {intro ? <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">{intro}</p> : null}
+        {intro ? (
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">
+            {intro}
+          </p>
+        ) : null}
       </div>
     </div>
   );

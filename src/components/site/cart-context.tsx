@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   addToCart,
   cartCount,
@@ -30,7 +38,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   const products = useProducts();
-  const getProduct = useCallback((slug: string) => products.find((p) => p.slug === slug), [products]);
+  const getProduct = useCallback(
+    (slug: string) => products.find((p) => p.slug === slug),
+    [products],
+  );
 
   // The basket holds product ids and quantities only, kept on this device.
   useEffect(() => {
@@ -53,7 +64,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [lines, ready]);
 
   const add = useCallback((slug: string, qty = 1) => setLines((l) => addToCart(l, slug, qty)), []);
-  const setQty = useCallback((slug: string, qty: number) => setLines((l) => setLineQty(l, slug, qty)), []);
+  const setQty = useCallback(
+    (slug: string, qty: number) => setLines((l) => setLineQty(l, slug, qty)),
+    [],
+  );
   const remove = useCallback((slug: string) => setLines((l) => removeFromCart(l, slug)), []);
   const clear = useCallback(() => setLines([]), []);
 

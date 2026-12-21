@@ -1,3 +1,5 @@
+import { useCatalogue } from "@/modules/catalogue/catalogue-context";
+import { useLiveBasket } from "@/modules/shop/LiveShop";
 import { sessionProduct } from "@/modules/media/catalogue";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -48,12 +50,15 @@ function price(n: number) {
 }
 export function BasketLink() {
   const store = useOptionalRetail();
+  const live = useCatalogue().source === "database";
+  const { lines } = useLiveBasket();
+  const count = live
+    ? lines.reduce((n, l) => n + l.quantity, 0)
+    : (store?.state.basket.reduce((n, l) => n + l.quantity, 0) ?? 0);
   return (
     <Link to="/basket" aria-label="Basket" className="flex min-h-10 items-center gap-1 px-1">
       <ShoppingBag size={19} />
-      <span className="text-xs tabular-nums">
-        {store?.state.basket.reduce((n, l) => n + l.quantity, 0) ?? 0}
-      </span>
+      <span className="text-xs tabular-nums">{count}</span>
     </Link>
   );
 }

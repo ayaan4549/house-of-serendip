@@ -82,7 +82,9 @@ export function CollectionPage({ collection, products, makers, filters, update }
         <p className="mt-3 text-muted-foreground">
           {upcoming
             ? "No products or stock are listed yet."
-            : "All pieces and prices shown are illustrative, not available stock."}
+            : products.some((p) => p.mode === "demo")
+              ? "Pieces marked “Showcase example” are illustrative and not available stock."
+              : "Every piece is handmade, so each one varies slightly."}
         </p>
         <CatalogueResults
           products={products}
@@ -119,7 +121,9 @@ export function CollectionPage({ collection, products, makers, filters, update }
           <p className="mt-3 max-w-2xl text-muted-foreground">
             {upcoming
               ? "Verified artists will be introduced with their permission. No artist profiles are available yet."
-              : "These studio examples explain the type of craft we hope to feature, not real partners or verified artist profiles."}
+              : makers.some((m) => m.mode === "demo")
+                ? "Studio examples marked “Illustrative example” show the type of craft we feature; they are not real partners."
+                : "The makers behind this collection, shared with their consent."}
           </p>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             {makers.map((m) => (
@@ -127,13 +131,15 @@ export function CollectionPage({ collection, products, makers, filters, update }
                 {m.image && (
                   <img
                     src={m.image}
-                    alt={m.title + " — illustrative scene"}
+                    alt={m.mode === "demo" ? m.title + " — illustrative scene" : m.title}
                     className="aspect-square w-full object-cover"
                     loading="lazy"
                   />
                 )}
                 <div>
-                  <p className="eyebrow text-gold-deep">Illustrative example</p>
+                  {m.mode === "demo" && (
+                    <p className="eyebrow text-gold-deep">Illustrative example</p>
+                  )}
                   <h3 className="mt-2 text-2xl">{m.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed">{m.story}</p>
                 </div>

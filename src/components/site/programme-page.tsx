@@ -31,7 +31,7 @@ export function ProgrammePage({
           search={{ category: "all", q: "", sort: "featured" }}
           className="mt-8 inline-block underline underline-offset-4"
         >
-          Browse the illustrative collections
+          Browse the collections
         </Link>
       </div>
     </main>

@@ -2,8 +2,12 @@ import { useSiteCopy } from "@/modules/content/site-copy-context";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Section } from "@/components/site/bits";
 import coast from "@/assets/story-coast.jpg";
+import { seo } from "@/modules/content/seo";
 
-export const Route = createFileRoute("/about")({ component: About });
+export const Route = createFileRoute("/about")({
+  head: ({ matches }) => seo(matches, "seoAboutTitle", "seoAboutDescription"),
+  component: About,
+});
 
 function About() {
   const WEBSITE_COPY = useSiteCopy();
@@ -14,10 +18,12 @@ function About() {
         <div className="grid items-center gap-10 md:grid-cols-2">
           <img
             className="aspect-[5/4] w-full object-cover"
-            src={coast}
+            src={WEBSITE_COPY.aboutImage || coast}
             loading="lazy"
             decoding="async"
-            alt="Illustrative Sri Lankan landscape"
+            alt={
+              WEBSITE_COPY.aboutImage ? "House of Serendip" : "Illustrative Sri Lankan landscape"
+            }
           />
           <div>
             <h2 className="text-4xl">From Sri Lanka to Glasgow</h2>

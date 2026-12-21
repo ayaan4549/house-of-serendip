@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export type DemoField =
   | {
@@ -17,21 +23,33 @@ export type DemoField =
       placeholder?: string;
       autoComplete?: string;
     }
-  | { kind: "select"; name: string; label: string; options: string[]; required?: boolean; placeholder?: string }
+  | {
+      kind: "select";
+      name: string;
+      label: string;
+      options: string[];
+      required?: boolean;
+      placeholder?: string;
+    }
   | { kind: "photo"; name: string; label: string; note: string };
 
 const emailSchema = z.string().trim().email().max(255);
-const phoneSchema = z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/);
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9 ()-]{7,20}$/);
 
 /** Returns an error message, or undefined when the value is acceptable. */
 export function validateDemoField(field: DemoField, raw: string): string | undefined {
   if (field.kind === "photo") return undefined;
   const value = raw.trim();
   if (!value) return field.required ? `${field.label} is required` : undefined;
-  if (field.kind === "select") return field.options.includes(value) ? undefined : "Choose one of the options";
+  if (field.kind === "select")
+    return field.options.includes(value) ? undefined : "Choose one of the options";
   const max = field.max ?? (field.kind === "textarea" ? 1000 : 120);
   if (value.length > max) return `Keep this under ${max} characters`;
-  if (field.kind === "email" && !emailSchema.safeParse(value).success) return "Enter a valid email address";
+  if (field.kind === "email" && !emailSchema.safeParse(value).success)
+    return "Enter a valid email address";
   if (field.kind === "tel" && !phoneSchema.safeParse(value).success)
     return "Enter a phone number using digits, spaces and an optional +";
   return undefined;
@@ -90,7 +108,11 @@ export function DemoForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className={columns ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}>
+    <form
+      onSubmit={submit}
+      noValidate
+      className={columns ? "grid gap-5 sm:grid-cols-2" : "grid gap-5"}
+    >
       {fields.map((f) => {
         const id = `${uid}-${f.name}`;
         const error = errors[f.name];
@@ -111,11 +133,18 @@ export function DemoForm({
               <>
                 <Label htmlFor={id}>
                   {f.label}
-                  {f.required ? null : <span className="font-normal text-muted-foreground"> (optional)</span>}
+                  {f.required ? null : (
+                    <span className="font-normal text-muted-foreground"> (optional)</span>
+                  )}
                 </Label>
                 {f.kind === "select" ? (
                   <Select value={values[f.name] ?? ""} onValueChange={set}>
-                    <SelectTrigger id={id} className="mt-2 w-full bg-card" aria-invalid={Boolean(error)} aria-describedby={describedBy}>
+                    <SelectTrigger
+                      id={id}
+                      className="mt-2 w-full bg-card"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={describedBy}
+                    >
                       <SelectValue placeholder={f.placeholder ?? "Choose"} />
                     </SelectTrigger>
                     <SelectContent>

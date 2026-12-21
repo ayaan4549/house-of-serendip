@@ -754,3 +754,19 @@ export async function saveCollection(
   });
   invalidateCatalogue();
 }
+
+/** Uploads a website picture (homepage, story, wholesale, sharing image). Returns its public path. */
+export async function addSiteImage(user: User, base64: string): Promise<string> {
+  const bytes = Buffer.from(base64, "base64");
+  if (!bytes.length || bytes.length > MAX_IMAGE) fail("Pictures must be smaller than 4 MB.");
+  const mime = sniffImage(bytes) ?? fail("Only JPEG, PNG or WebP pictures can be uploaded.");
+  const id = randomUUID();
+  await tx(async (d) => {
+    await d.exec(
+      "INSERT INTO media_assets (id, organisation_id, storage_key, mime_type, sha256, byte_size, status) VALUES (?,?,?,?,?,?, 'approved')",
+      [id, user.organisationId, `db:${id}`, mime, createHash("sha256").update(bytes).digest("hex"), bytes.length],
+    );
+    await d.exec("INSERT INTO media_blobs (media_id, bytes) VALUES (?, ?)", [id, bytes]);
+  });
+  return `/media/${id}`;
+}

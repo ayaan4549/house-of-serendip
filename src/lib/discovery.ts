@@ -1,7 +1,7 @@
 /** Public informational pages only. Private and simulated transactions are never discoverable. */
 export const SITE_ORIGIN = "https://houseofserendip.com";
 export const PUBLIC_PATHS = [
-  "/", "/about", "/artisans", "/partnerships", "/help",
+  "/", "/about", "/artisans", "/partnerships", "/help", "/contact",
   "/collections/batik", "/collections/handloom", "/collections/jewellery",
   "/collections/woodcraft", "/collections/pottery-clay", "/collections/woven-home",
   "/collections/hand-painted-art",

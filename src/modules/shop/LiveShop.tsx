@@ -39,6 +39,7 @@ function readBasket(): Line[] {
 function writeBasket(lines: Line[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(lines));
+    window.dispatchEvent(new Event("hos-basket"));
   } catch {
     /* storage unavailable */
   }
@@ -47,7 +48,14 @@ function writeBasket(lines: Line[]) {
 export function useLiveBasket() {
   const [lines, setLines] = useState<Line[]>([]);
   useEffect(() => {
-    setLines(readBasket());
+    const sync = () => setLines(readBasket());
+    sync();
+    window.addEventListener("hos-basket", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("hos-basket", sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
   const update = useCallback((next: Line[]) => {
     const clean = next.filter((l) => l.quantity > 0);
@@ -405,8 +413,7 @@ export function LiveCheckoutPage() {
             Place order (pay later)
           </Button>
           <p className="mt-2 text-xs text-muted-foreground">
-            No payment is taken online. Your items are reserved for 14 days while we arrange payment
-            with you.
+            No payment is taken online. Your items stay reserved while we arrange payment with you.
           </p>
         </>
       )}

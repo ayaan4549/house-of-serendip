@@ -17,11 +17,13 @@ import { Route as ArtisanRouteImport } from './routes/artisan'
 import { Route as ArtisansRouteImport } from './routes/artisans'
 import { Route as BasketRouteImport } from './routes/basket'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as PartnershipsRouteImport } from './routes/partnerships'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as WholesaleRouteImport } from './routes/wholesale'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
+import { Route as PoliciesSlugRouteImport } from './routes/policies.$slug'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopSlugRouteImport } from './routes/shop.$slug'
 
@@ -65,6 +67,11 @@ const CheckoutRoute = CheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
@@ -90,6 +97,11 @@ const CollectionsSlugRoute = CollectionsSlugRouteImport.update({
   path: '/collections/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PoliciesSlugRoute = PoliciesSlugRouteImport.update({
+  id: '/policies/$slug',
+  path: '/policies/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/shop/',
   path: '/shop/',
@@ -110,11 +122,13 @@ export interface FileRoutesByFullPath {
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/setup': typeof SetupRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/$slug': typeof PoliciesSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop/': typeof ShopIndexRoute
 }
@@ -127,11 +141,13 @@ export interface FileRoutesByTo {
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/setup': typeof SetupRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/$slug': typeof PoliciesSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop': typeof ShopIndexRoute
 }
@@ -145,11 +161,13 @@ export interface FileRoutesById {
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
   '/setup': typeof SetupRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
+  '/policies/$slug': typeof PoliciesSlugRoute
   '/shop/$slug': typeof ShopSlugRoute
   '/shop/': typeof ShopIndexRoute
 }
@@ -164,11 +182,13 @@ export interface FileRouteTypes {
     | '/artisans'
     | '/basket'
     | '/checkout'
+    | '/contact'
     | '/help'
     | '/partnerships'
     | '/setup'
     | '/wholesale'
     | '/collections/$slug'
+    | '/policies/$slug'
     | '/shop/$slug'
     | '/shop/'
   fileRoutesByTo: FileRoutesByTo
@@ -181,11 +201,13 @@ export interface FileRouteTypes {
     | '/artisans'
     | '/basket'
     | '/checkout'
+    | '/contact'
     | '/help'
     | '/partnerships'
     | '/setup'
     | '/wholesale'
     | '/collections/$slug'
+    | '/policies/$slug'
     | '/shop/$slug'
     | '/shop'
   id:
@@ -198,11 +220,13 @@ export interface FileRouteTypes {
     | '/artisans'
     | '/basket'
     | '/checkout'
+    | '/contact'
     | '/help'
     | '/partnerships'
     | '/setup'
     | '/wholesale'
     | '/collections/$slug'
+    | '/policies/$slug'
     | '/shop/$slug'
     | '/shop/'
   fileRoutesById: FileRoutesById
@@ -216,11 +240,13 @@ export interface RootRouteChildren {
   ArtisansRoute: typeof ArtisansRoute
   BasketRoute: typeof BasketRoute
   CheckoutRoute: typeof CheckoutRoute
+  ContactRoute: typeof ContactRoute
   HelpRoute: typeof HelpRoute
   PartnershipsRoute: typeof PartnershipsRoute
   SetupRoute: typeof SetupRoute
   WholesaleRoute: typeof WholesaleRoute
   CollectionsSlugRoute: typeof CollectionsSlugRoute
+  PoliciesSlugRoute: typeof PoliciesSlugRoute
   ShopSlugRoute: typeof ShopSlugRoute
   ShopIndexRoute: typeof ShopIndexRoute
 }
@@ -283,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/help': {
       id: '/help'
       path: '/help'
@@ -318,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CollectionsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/policies/$slug': {
+      id: '/policies/$slug'
+      path: '/policies/$slug'
+      fullPath: '/policies/$slug'
+      preLoaderRoute: typeof PoliciesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shop/': {
       id: '/shop/'
       path: '/shop'
@@ -344,11 +384,13 @@ const rootRouteChildren: RootRouteChildren = {
   ArtisansRoute: ArtisansRoute,
   BasketRoute: BasketRoute,
   CheckoutRoute: CheckoutRoute,
+  ContactRoute: ContactRoute,
   HelpRoute: HelpRoute,
   PartnershipsRoute: PartnershipsRoute,
   SetupRoute: SetupRoute,
   WholesaleRoute: WholesaleRoute,
   CollectionsSlugRoute: CollectionsSlugRoute,
+  PoliciesSlugRoute: PoliciesSlugRoute,
   ShopSlugRoute: ShopSlugRoute,
   ShopIndexRoute: ShopIndexRoute,
 }

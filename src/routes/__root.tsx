@@ -76,24 +76,23 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: ({ matches }) => {
+  head: ({ matches, loaderData }) => {
     const pathname = matches.at(-1)?.pathname ?? "";
+    const copy = loaderData?.copy;
+    const siteTitle = copy?.seoSiteTitle || "House of Serendip";
+    const siteDescription = copy?.seoSiteDescription || SITE_DESCRIPTION;
+    const shareImage = copy?.seoShareImage ? SITE_ORIGIN + copy.seoShareImage : null;
     const isPublic = publicPath(pathname);
     return {
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
-        { title: "House of Serendip" },
-        {
-          name: "description",
-          content: SITE_DESCRIPTION,
-        },
+        { title: siteTitle },
+        { name: "description", content: siteDescription },
         { name: "author", content: "House of Serendip" },
-        { property: "og:title", content: "House of Serendip" },
-        {
-          property: "og:description",
-          content: SITE_DESCRIPTION,
-        },
+        { property: "og:title", content: siteTitle },
+        { property: "og:description", content: siteDescription },
+        ...(shareImage ? [{ property: "og:image", content: shareImage }] : []),
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),

@@ -1,3 +1,4 @@
+import { seo } from "@/modules/content/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { CatalogueResults } from "@/components/site/catalogue-results";
 import { parseFilters } from "@/modules/catalogue/catalogue";
@@ -5,6 +6,7 @@ import { publicCatalogue } from "@/modules/catalogue/repository";
 
 export const Route = createFileRoute("/shop/")({
   validateSearch: parseFilters,
+  head: ({ matches }) => seo(matches, "seoShopTitle", "seoShopDescription"),
   loader: () => publicCatalogue.list(),
   component: Shop,
 });

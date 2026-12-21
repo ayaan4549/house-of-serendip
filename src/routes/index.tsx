@@ -7,8 +7,12 @@ import coast from "@/assets/story-coast.jpg";
 import { collectionCopy } from "@/modules/catalogue/collections";
 import { useCollections, useMakers, useProducts } from "@/modules/catalogue/catalogue-context";
 import { ProductCard } from "@/components/site/product-card";
+import { seo } from "@/modules/content/seo";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({
+  head: ({ matches }) => seo(matches, "seoHomeTitle"),
+  component: Home,
+});
 const cta =
   "inline-flex min-h-12 items-center justify-center gap-2 bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-teal-deep";
 function Home() {
@@ -20,17 +24,21 @@ function Home() {
     <main>
       <section className="relative isolate overflow-hidden bg-teal-deep text-primary-foreground">
         <img
-          src={hero}
-          srcSet={`${heroSmall} 800w, ${hero} 1536w`}
+          src={WEBSITE_COPY.homeHeroImage || hero}
+          srcSet={WEBSITE_COPY.homeHeroImage ? undefined : `${heroSmall} 800w, ${hero} 1536w`}
           sizes="100vw"
-          alt="Illustrative arrangement of Sri Lankan-inspired textiles, baskets and carved objects"
+          alt={
+            WEBSITE_COPY.homeHeroImage
+              ? "Sri Lankan handmade craft from House of Serendip"
+              : "Illustrative arrangement of Sri Lankan-inspired textiles, baskets and carved objects"
+          }
           className="absolute inset-0 -z-20 h-full w-full object-cover object-[60%_center]"
           fetchPriority="high"
         />
         <div className="absolute inset-0 -z-10 bg-linear-to-r from-teal-deep via-teal-deep/75 to-transparent max-sm:bg-teal-deep/65" />
         <div className="mx-auto flex min-h-[510px] max-w-7xl items-center px-6 py-20 sm:min-h-[610px] lg:px-12">
           <div className="max-w-xl">
-            <p className="eyebrow text-gold">Sri Lanka · UK · Europe</p>
+            <p className="eyebrow text-gold">{WEBSITE_COPY.homeEyebrow}</p>
             <h1 className="mt-5 text-5xl leading-[1.04] sm:text-7xl">
               {WEBSITE_COPY.homeTitle}
               <br />
@@ -44,11 +52,13 @@ function Home() {
               search={{ category: "all", q: "", sort: "featured" }}
               className="mt-8 inline-flex min-h-12 items-center gap-3 bg-gold px-7 py-3 font-semibold text-gold-foreground hover:bg-primary-foreground"
             >
-              Explore the collections <ArrowRight size={18} />
+              {WEBSITE_COPY.homeCta} <ArrowRight size={18} />
             </Link>
-            <p className="mt-6 text-xs text-primary-foreground/80">
-              Illustrative collection imagery
-            </p>
+            {!WEBSITE_COPY.homeHeroImage && WEBSITE_COPY.homeImageNote && (
+              <p className="mt-6 text-xs text-primary-foreground/80">
+                {WEBSITE_COPY.homeImageNote}
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -107,15 +117,19 @@ function Home() {
       <section className="bg-secondary/50">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-14 lg:grid-cols-2 lg:px-8 lg:py-20">
           <img
-            src={coast}
-            alt="Illustrative Sri Lankan coastal landscape"
+            src={WEBSITE_COPY.homePurposeImage || coast}
+            alt={
+              WEBSITE_COPY.homePurposeImage
+                ? WEBSITE_COPY.homePurposeHeading
+                : "Illustrative Sri Lankan coastal landscape"
+            }
             loading="lazy"
             decoding="async"
             className="aspect-[5/4] w-full object-cover"
           />
           <div className="lg:px-10">
             <p className="eyebrow text-gold-deep">Our purpose</p>
-            <h2 className="mt-3 text-4xl lg:text-5xl">A bridge between island and world.</h2>
+            <h2 className="mt-3 text-4xl lg:text-5xl">{WEBSITE_COPY.homePurposeHeading}</h2>
             <p className="mt-5 leading-relaxed text-muted-foreground">{WEBSITE_COPY.homePurpose}</p>
             <Link to="/about" className={cta + " mt-7"}>
               Read our story <ArrowRight size={16} />
@@ -125,8 +139,8 @@ function Home() {
       </section>
       <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
         <div className="mb-8">
-          <p className="eyebrow text-gold-deep">Illustrative products · Not yet for sale</p>
-          <h2 className="mt-2 text-4xl lg:text-5xl">Pieces with character</h2>
+          <p className="eyebrow text-gold-deep">{WEBSITE_COPY.homeProductsEyebrow}</p>
+          <h2 className="mt-2 text-4xl lg:text-5xl">{WEBSITE_COPY.homeProductsHeading}</h2>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
           {PRODUCTS.filter((p) => p.featured)
@@ -140,18 +154,17 @@ function Home() {
         <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
           <div className="mb-8">
             <p className="eyebrow text-gold-deep">People behind the craft</p>
-            <h2 className="mt-2 text-4xl">Meet the craft traditions</h2>
-            <p className="mt-3 text-muted-foreground">
-              Illustrative studio scenes, not real partner profiles. Verified personal stories will
-              be shared with consent.
-            </p>
+            <h2 className="mt-2 text-4xl">{WEBSITE_COPY.homeMakersHeading}</h2>
+            {WEBSITE_COPY.homeMakersNote && (
+              <p className="mt-3 text-muted-foreground">{WEBSITE_COPY.homeMakersNote}</p>
+            )}
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             {MAKERS.filter((m) => m.image).map((m) => (
               <Link to="/artisans" key={m.id} className="group">
                 <img
                   src={m.image}
-                  alt={m.title + " — illustrative scene"}
+                  alt={m.mode === "demo" ? m.title + " — illustrative scene" : m.title}
                   className="aspect-[4/3] w-full object-cover"
                   loading="lazy"
                   decoding="async"
@@ -192,10 +205,8 @@ function Home() {
       <section className="bg-secondary">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-12 md:flex-row md:items-center md:justify-between lg:px-8">
           <div>
-            <h2 className="text-3xl lg:text-4xl">Together, give craft a wider world.</h2>
-            <p className="mt-2 text-muted-foreground">
-              Explore the future of our artisan and trade programmes.
-            </p>
+            <h2 className="text-3xl lg:text-4xl">{WEBSITE_COPY.homeClosingHeading}</h2>
+            <p className="mt-2 text-muted-foreground">{WEBSITE_COPY.homeClosingText}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link to="/artisan" search={{ lang: "en" }} className={cta}>

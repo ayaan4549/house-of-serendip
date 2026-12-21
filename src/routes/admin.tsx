@@ -64,7 +64,6 @@ function AdminPage() {
             <TabsTrigger value="finance">Finance</TabsTrigger>
           )}
           {session.user.role === "owner" && <TabsTrigger value="system">System</TabsTrigger>}
-          <TabsTrigger value="modules">Business modules (being connected)</TabsTrigger>
         </TabsList>
         <TabsContent value="content" className="mt-6">
           <ContentEditor />
@@ -91,13 +90,6 @@ function AdminPage() {
             <SystemPanel />
           </TabsContent>
         )}
-        <TabsContent value="modules" className="mt-6">
-          <p className="mb-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-            These modules still use sample data and are being connected to the database. Nothing
-            entered here is saved yet.
-          </p>
-          <AdminWorkspace />
-        </TabsContent>
       </Tabs>
     </section>
   );

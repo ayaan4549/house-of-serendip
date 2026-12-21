@@ -1,6 +1,7 @@
 // Website content stored in the database. Public pages read only published values;
 // drafts are visible to signed-in staff in the admin editor only.
 import { WEBSITE_COPY } from "../modules/content/website-copy";
+import { cleanFieldValue } from "../modules/content/content-fields";
 import { audit, type User } from "./auth";
 import { db, tx } from "./db";
 
@@ -29,7 +30,7 @@ export async function publishedCopy(): Promise<SiteCopy> {
   );
   const copy = { ...WEBSITE_COPY } as SiteCopy;
   for (const r of rows)
-    if ((CONTENT_KEYS as string[]).includes(r.content_key) && r.published_value)
+    if ((CONTENT_KEYS as string[]).includes(r.content_key) && r.published_value !== null)
       copy[r.content_key as ContentKey] = r.published_value;
   cache = { at: Date.now(), copy };
   return copy;
@@ -68,13 +69,6 @@ function validKey(key: string): ContentKey {
   if (!(CONTENT_KEYS as string[]).includes(key)) throw new Error("Unknown content field");
   return key as ContentKey;
 }
-function validText(value: string): string {
-  if (typeof value !== "string") throw new Error("Text is required");
-  const text = value.replace(/\r\n/g, "\n").trim();
-  if (!text) throw new Error("Text cannot be empty");
-  if (text.length > 5000) throw new Error("Text is too long (maximum 5,000 characters)");
-  return text;
-}
 
 /** Saves a draft; optimistic version check stops two editors overwriting each other. */
 export async function saveDraft(
@@ -84,7 +78,7 @@ export async function saveDraft(
   expectedVersion: number,
 ): Promise<void> {
   const key = validKey(keyInput),
-    text = validText(value);
+    text = cleanFieldValue(key, typeof value === "string" ? value : "");
   await tx(async (d) => {
     const [row] = await d.rows<{ version: number }>(
       "SELECT version FROM site_content WHERE content_key = ? AND locale = 'en' FOR UPDATE",
@@ -127,7 +121,7 @@ export async function publish(
     );
     if (!row || Number(row.version) !== expectedVersion)
       throw new Error("Someone else changed this text. Reload the page and try again.");
-    if (!row.draft_value) throw new Error("There is no draft to publish.");
+    if (row.draft_value === null) throw new Error("There is no draft to publish.");
     await d.exec(
       `UPDATE site_content SET published_value = draft_value, published_by = ?, published_at = UTC_TIMESTAMP(6), version = version + 1,
                   updated_by = ?, updated_at = UTC_TIMESTAMP(6) WHERE content_key = ? AND locale = 'en'`,

@@ -1,30 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { listContent, publishContent, saveContentDraft } from "@/server/api";
+import { Input } from "@/components/ui/input";
+import { listContent, publishContent, saveContentDraft, uploadSiteImage } from "@/server/api";
+import { CONTENT_GROUPS, FIELDS, type ContentKey } from "@/modules/content/content-fields";
 
 type Entry = Awaited<ReturnType<typeof listContent>>[number];
 
-const LABELS: Record<string, string> = {
-  banner: "Header message",
-  homeTitle: "Homepage heading (line 1)",
-  homeTitleSecond: "Homepage heading (line 2)",
-  homeIntro: "Homepage introduction",
-  homePurpose: "Homepage purpose",
-  title: "Our Story heading",
-  intro: "Our Story introduction",
-  founder: "Founder",
-  opportunity: "Artisan opportunity",
-  craft: "Craft and culture",
-  nameHistory: "Meaning of Serendip",
-  namePurpose: "Meaning to our brand",
-  mission: "Mission",
-  vision: "Vision",
-  business: "Business model",
-  consignment: "Consignment",
-  launch: "Launch plan",
-  impact: "Social impact",
-};
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";
 
@@ -54,10 +36,28 @@ export function ContentEditor() {
       <p className="text-sm text-muted-foreground">
         Edit any section, save it as a draft, then publish. Published text appears on the public
         website within about 15 seconds. Unpublishing returns a section to its original text.
+        Optional items (contact details, company details, policies) stay hidden on the website until
+        you publish them.
       </p>
-      {entries.map((entry) => (
-        <ContentRow key={entry.key} entry={entry} onChanged={load} />
-      ))}
+      {CONTENT_GROUPS.map((group, gi) => {
+        const rows = entries.filter((e) => e.key in group.fields);
+        const waiting = rows.filter((e) => e.draft !== null && e.draft !== e.published).length;
+        return (
+          <details key={group.title} open={gi === 0} className="rounded-lg border bg-background">
+            <summary className="cursor-pointer px-4 py-3 font-medium">
+              {group.title}
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {rows.length} items{waiting ? ` · ${waiting} draft(s) waiting` : ""}
+              </span>
+            </summary>
+            <div className="space-y-4 p-4 pt-0">
+              {rows.map((entry) => (
+                <ContentRow key={entry.key} entry={entry} onChanged={load} />
+              ))}
+            </div>
+          </details>
+        );
+      })}
     </div>
   );
 }
@@ -82,6 +82,8 @@ function ContentRow({ entry, onChanged }: { entry: Entry; onChanged: () => Promi
       setBusy(false);
     }
   };
+  const field = FIELDS[entry.key as ContentKey];
+  const label = field?.label ?? entry.key;
   const draftPending = entry.draft !== null && entry.draft !== entry.published;
   const status =
     entry.published === null
@@ -94,25 +96,85 @@ function ContentRow({ entry, onChanged }: { entry: Entry; onChanged: () => Promi
   return (
     <div className="rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-medium">{LABELS[entry.key] ?? entry.key}</h3>
+        <h3 className="font-medium">
+          {label}
+          {field?.optional && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">optional</span>
+          )}
+        </h3>
         <span className="text-xs text-muted-foreground">
           {status}
           {entry.updatedBy ? ` · last edited by ${entry.updatedBy}, ${when(entry.updatedAt)}` : ""}
         </span>
       </div>
-      <Textarea
-        className="mt-3"
-        rows={entry.fallback.length > 160 ? 5 : 2}
-        value={value}
-        maxLength={5000}
-        onChange={(e) => setValue(e.target.value)}
-        aria-label={LABELS[entry.key] ?? entry.key}
-      />
+      {field?.help && <p className="mt-1 text-xs text-muted-foreground">{field.help}</p>}
+      {field?.kind === "image" ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {value ? (
+            <img src={value} alt="" className="h-24 w-32 rounded border object-cover" />
+          ) : (
+            <span className="text-sm text-muted-foreground">Using the built-in picture.</span>
+          )}
+          <Input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label={`Upload ${label}`}
+            className="max-w-xs"
+            disabled={busy}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (file.size > 4 * 1024 * 1024) {
+                setNote("Pictures must be smaller than 4 MB.");
+                return;
+              }
+              const base64 = await new Promise<string>((ok, bad) => {
+                const r = new FileReader();
+                r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+                r.onerror = () => bad(new Error("Could not read the file."));
+                r.readAsDataURL(file);
+              });
+              await run(async () => {
+                const path = await uploadSiteImage({ data: { base64 } });
+                setValue(String(path));
+                await saveContentDraft({
+                  data: { key: entry.key, value: String(path), version: entry.version },
+                });
+              }, "Picture uploaded as a draft. Publish to show it.");
+            }}
+          />
+          {value && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setValue("")}>
+              Use built-in picture
+            </Button>
+          )}
+        </div>
+      ) : field?.kind === "long" ? (
+        <Textarea
+          className="mt-3"
+          rows={value.length > 600 ? 12 : value.length > 160 ? 5 : 3}
+          value={value}
+          maxLength={20000}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={label}
+        />
+      ) : (
+        <Input
+          className="mt-3"
+          type={field?.kind === "email" ? "email" : field?.kind === "phone" ? "tel" : "text"}
+          value={value}
+          maxLength={500}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={label}
+        />
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button
           size="sm"
           variant="outline"
-          disabled={busy || value.trim() === (entry.draft ?? "")}
+          disabled={
+            busy || value.trim() === (entry.draft ?? entry.published ?? entry.fallback).trim()
+          }
           onClick={() =>
             run(
               () => saveContentDraft({ data: { key: entry.key, value, version: entry.version } }),

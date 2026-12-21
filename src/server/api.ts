@@ -251,7 +251,7 @@ export const listContent = createServerFn({ method: "GET" }).handler(async () =>
 export const saveContentDraft = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     const o = obj(d);
-    return { key: str(o, "key", 80), value: str(o, "value", 6000), version: int(o, "version") };
+    return { key: str(o, "key", 80), value: str(o, "value", 20000), version: int(o, "version") };
   })
   .handler(async ({ data }) =>
     safely(async () => {
@@ -420,6 +420,17 @@ export const addCatalogueImage = createServerFn({ method: "POST" })
       const { addProductImage } = await import("./catalogue");
       await addProductImage(user, data.id, data.base64);
       return true;
+    }),
+  );
+
+export const uploadSiteImage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ base64: str(obj(d), "base64", 6_000_000) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      const { addSiteImage } = await import("./catalogue");
+      return addSiteImage(user, data.base64);
     }),
   );
 

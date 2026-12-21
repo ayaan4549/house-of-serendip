@@ -1,4 +1,5 @@
 import { useSiteCopy } from "@/modules/content/site-copy-context";
+import { POLICIES } from "@/modules/content/content-fields";
 import { BasketLink } from "@/modules/commerce/RetailViews";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
@@ -14,6 +15,7 @@ const nav = [
 ] as const;
 export function SiteShell({ children }: { children: ReactNode }) {
   const WEBSITE_COPY = useSiteCopy();
+  const copy = WEBSITE_COPY;
   const [open, setOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const collections = useCollections();
@@ -180,9 +182,22 @@ export function SiteShell({ children }: { children: ReactNode }) {
               House of Serendip
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
-              Connecting the craft traditions of Sri Lanka with homes and businesses across the UK
-              and Europe.
+              {copy.footerTagline}
             </p>
+            {(copy.contactEmail || copy.contactPhone) && (
+              <div className="mt-4 grid gap-1 text-sm">
+                {copy.contactEmail && (
+                  <a href={`mailto:${copy.contactEmail}`} className="underline underline-offset-4">
+                    {copy.contactEmail}
+                  </a>
+                )}
+                {copy.contactPhone && (
+                  <a href={`tel:${copy.contactPhone.replace(/[^+\d]/g, "")}`}>
+                    {copy.contactPhone}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <h2 className="mb-4 font-sans text-sm font-semibold">Discover</h2>
@@ -218,13 +233,25 @@ export function SiteShell({ children }: { children: ReactNode }) {
             <h2 className="mb-4 font-sans text-sm font-semibold">Customer care</h2>
             <div className="grid gap-3 text-sm">
               <Link to="/help">Help centre</Link>
+              <Link to="/contact">Contact us</Link>
               <Link to="/account">My account</Link>
+              {POLICIES.filter((p) => copy[p.key]).map((p) => (
+                <Link key={p.slug} to="/policies/$slug" params={{ slug: p.slug }}>
+                  {p.title}
+                </Link>
+              ))}
             </div>
           </div>
         </div>
         <div className="border-t border-primary-foreground/20 px-5 py-5 text-center text-xs text-primary-foreground/80">
-          © 2026 House of Serendip · All pictured products and makers are illustrative. Commercial
-          services are not open.
+          © {new Date().getFullYear()} House of Serendip
+          {copy.companyName &&
+            ` · ${copy.companyName}${copy.companyNumber ? `, company no. ${copy.companyNumber}` : ""}${
+              copy.companyAddress
+                ? `, registered office: ${copy.companyAddress.replace(/\n/g, ", ")}`
+                : ""
+            }`}
+          {copy.footerNotice && ` · ${copy.footerNotice}`}
         </div>
       </footer>
     </>
