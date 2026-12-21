@@ -32,6 +32,14 @@ export function requireSupplier(user: User | null): User {
   if (!user || user.role !== "supplier") fail("Please sign in with your supplier account.");
   return user!;
 }
+/** Gives an artisan their public reference (HS-XXXXXXXX, derived from the internal id, never the NIC). */
+export async function ensurePublicRef(d: Db, org: string) {
+  await d.exec(
+    "UPDATE artisan_profiles SET public_ref = CONCAT('HS-', UPPER(SUBSTRING(REPLACE(organisation_id, '-', ''), 1, 8))) WHERE organisation_id = ? AND public_ref IS NULL",
+    [org],
+  );
+}
+
 export async function notify(
   d: Db,
   org: string,
@@ -137,7 +145,14 @@ export async function registerSupplier(
     );
     if (identity?.nic) {
       const { attachSelfIdentity } = await import("./srilanka");
-      await attachSelfIdentity(d, account, org, identity.nic, identity.dob, identity.fullName || f.legalName || f.displayName);
+      await attachSelfIdentity(
+        d,
+        account,
+        org,
+        identity.nic,
+        identity.dob,
+        identity.fullName || f.legalName || f.displayName,
+      );
     }
     await audit(d, account, org, "supplier.register", "organisation", org, "success");
   });
@@ -182,7 +197,10 @@ export async function updateOwnProfile(user: User, profile: ProfileInput): Promi
 }
 
 /** `identityVerifiedInPerson`: assisted onboarding, where an operations officer checked the NIC in person. */
-export async function submitApplication(user: User, identityVerifiedInPerson = false): Promise<void> {
+export async function submitApplication(
+  user: User,
+  identityVerifiedInPerson = false,
+): Promise<void> {
   requireSupplier(user);
   await tx(async (d) => {
     const [a] = await d.rows<{ id: string; status: string }>(
@@ -387,7 +405,11 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
         user.organisationId,
         product,
         supplierSku(product),
-        Number.isSafeInteger(input.weightG) && (input.weightG ?? 0) > 0 && (input.weightG ?? 0) < 1_000_000 ? input.weightG! : null,
+        Number.isSafeInteger(input.weightG) &&
+        (input.weightG ?? 0) > 0 &&
+        (input.weightG ?? 0) < 1_000_000
+          ? input.weightG!
+          : null,
       ],
     );
     await d.exec(
@@ -407,7 +429,11 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
           dimensions,
           colour: text(input.colour ?? "", "Colour", 80, false) || undefined,
           leadTimeDays:
-            Number.isSafeInteger(input.leadTimeDays) && input.leadTimeDays! > 0 && input.leadTimeDays! <= 365 ? input.leadTimeDays : undefined,
+            Number.isSafeInteger(input.leadTimeDays) &&
+            input.leadTimeDays! > 0 &&
+            input.leadTimeDays! <= 365
+              ? input.leadTimeDays
+              : undefined,
         }),
         // The person who pressed submit: the artisan, or the operations employee acting for them.
         user.id,
@@ -482,18 +508,31 @@ export async function privateMedia(
   user: User,
   mediaId: string,
 ): Promise<{ mime: string; base64: string }> {
-  const ops = !can(user, "suppliers") && canAny(user, ["ops.artisans", "ops.products", "ops.shipments", "ops.receiving"]);
+  const ops =
+    !can(user, "suppliers") &&
+    canAny(user, ["ops.artisans", "ops.products", "ops.shipments", "ops.receiving"]);
   const staff = can(user, "suppliers") || ops;
-  const [r] = await db().rows<{ mime_type: string; bytes: Buffer; organisation_id: string; org_kind: string }>(
+  const [r] = await db().rows<{
+    mime_type: string;
+    bytes: Buffer;
+    organisation_id: string;
+    org_kind: string;
+  }>(
     "SELECT m.mime_type, b.bytes, m.organisation_id, o.kind AS org_kind FROM media_assets m JOIN media_blobs b ON b.media_id = m.id JOIN organisations o ON o.id = m.organisation_id WHERE m.id = ?",
     [mediaId],
   );
   // Sri Lanka operations may open artisan files only, never customer or company files.
-  if (!r || (!staff && r.organisation_id !== user.organisationId) || (ops && r.org_kind !== "artisan"))
+  if (
+    !r ||
+    (!staff && r.organisation_id !== user.organisationId) ||
+    (ops && r.org_kind !== "artisan")
+  )
     fail("File not found.");
   if (staff) {
     // Every staff view of an artisan's private file (identity documents included) is recorded.
-    await tx((d) => audit(d, user.id, r!.organisation_id, "media.private-view", "media", mediaId, "success"));
+    await tx((d) =>
+      audit(d, user.id, r!.organisation_id, "media.private-view", "media", mediaId, "success"),
+    );
   }
   return { mime: r!.mime_type, base64: r!.bytes.toString("base64") };
 }
@@ -523,6 +562,7 @@ export async function supplierDashboard(user: User) {
   requireSupplier(user);
   const org = user.organisationId;
   const q = db();
+  await ensurePublicRef(q, org);
   const [profile] = await q.rows<Record<string, unknown>>(
     `SELECT ap.display_name, ap.legal_name, ap.trading_name, ap.brand_name, ap.district, ap.preferred_language, ap.private_contact, ap.business_registration_ref,
             ap.story, ap.craft, ap.attribution_consent_at, ap.verification_status, o.status AS org_status, ap.public_ref,
@@ -651,7 +691,15 @@ export async function supplierDashboard(user: User) {
   const lifecycle = await stockLifecycle(org);
   // Goods received from this artisan at a Sri Lanka collection centre (only their own).
   const collected = await db()
-    .rows<{ label_code: string; title: string; collected_on: string; quantity: number; damaged_qty: number; passed_qty: number | null; shipped_qty: number }>(
+    .rows<{
+      label_code: string;
+      title: string;
+      collected_on: string;
+      quantity: number;
+      damaged_qty: number;
+      passed_qty: number | null;
+      shipped_qty: number;
+    }>(
       `SELECT gl.label_code, t.title, DATE_FORMAT(gc.collected_on, '%Y-%m-%d') AS collected_on, gl.quantity, gl.damaged_qty, gl.passed_qty, gl.shipped_qty
          FROM goods_collection_lines gl JOIN goods_collections gc ON gc.id = gl.collection_id JOIN variants v ON v.id = gl.variant_id
          JOIN product_translations t ON t.product_id = v.product_id AND t.locale = 'en'
@@ -728,7 +776,10 @@ export async function supplierDashboard(user: User) {
     })),
     collections,
     lifecycle,
-    outstanding: outstanding.map((o) => ({ currency: o.currency, amountMinor: Number(o.amount_minor) })),
+    outstanding: outstanding.map((o) => ({
+      currency: o.currency,
+      amountMinor: Number(o.amount_minor),
+    })),
     collected: collected.map((c) => ({
       label: c.label_code,
       title: c.title,
@@ -938,7 +989,11 @@ export async function decideSupplier(
   reasonInput: string,
   delegatedToHead = false,
 ): Promise<void> {
-  if (!(delegatedToHead && user.role === "sl_head" && ["approve", "request-info", "reject"].includes(decision)))
+  if (!(
+    delegatedToHead &&
+    user.role === "sl_head" &&
+    ["approve", "request-info", "reject"].includes(decision)
+  ))
     requireAdmin(user);
   if (decision === "approve") {
     const [idn] = await db().rows<{ identity_status: string }>(

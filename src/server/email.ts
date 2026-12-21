@@ -263,10 +263,12 @@ export async function confirmEmail(raw: string): Promise<void> {
 /** Blocks ordering and supplier applications until the email is confirmed, once email is switched on. */
 export async function requireVerifiedEmail(d: Db, accountId: string): Promise<void> {
   if (!(await emailReady())) return;
-  const [a] = await d.rows<{ v: Date | null }>(
-    "SELECT email_verified_at AS v FROM accounts WHERE id = ?",
+  const [a] = await d.rows<{ v: Date | null; email: string | null }>(
+    "SELECT email_verified_at AS v, email FROM accounts WHERE id = ?",
     [accountId],
   );
+  // Artisans registered without email have no address to confirm; their identity is checked in person.
+  if (a && a.email === null) return;
   if (!a?.v)
     throw new Error(
       "Please confirm your email address first. We sent you a link; you can request a new one from your account page.",
@@ -274,11 +276,11 @@ export async function requireVerifiedEmail(d: Db, accountId: string): Promise<vo
 }
 
 export async function isEmailVerified(accountId: string): Promise<boolean> {
-  const [a] = await db().rows<{ v: Date | null }>(
-    "SELECT email_verified_at AS v FROM accounts WHERE id = ?",
+  const [a] = await db().rows<{ v: Date | null; email: string | null }>(
+    "SELECT email_verified_at AS v, email FROM accounts WHERE id = ?",
     [accountId],
   );
-  return !!a?.v;
+  return !!a?.v || (!!a && a.email === null);
 }
 
 /** Always behaves the same whether or not the address has an account. */

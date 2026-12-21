@@ -158,6 +158,7 @@ export async function registerArtisanAssisted(user: User, input: AssistedInput):
         crafts,
       ],
     );
+    await (await import("./suppliers")).ensurePublicRef(d, org);
     await d.exec(
       "INSERT INTO supplier_applications (id, artisan_id, revision, status, application_snapshot) VALUES (?,?,1,'draft',?)",
       [
