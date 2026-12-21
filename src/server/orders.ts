@@ -4,13 +4,14 @@
 import { randomUUID } from "node:crypto";
 import { passwordHash } from "../../backend/auth";
 import { audit, type User } from "./auth";
+import { can, canAny } from "../lib/permissions";
 import { CatalogueError, invalidateCatalogue } from "./catalogue";
 import { db, tx, type Db } from "./db";
 
 const fail = (m: string): never => {
   throw new CatalogueError(m);
 };
-const isStaff = (u: User) => ["owner", "staff", "warehouse", "finance"].includes(u.role);
+const isStaff = (u: User) => canAny(u, ["fulfilment", "customers", "finance"]);
 const text = (v: unknown, name: string, max: number, required = true) => {
   const s = typeof v === "string" ? v.trim() : "";
   if (required && !s) fail(`${name} is required.`);
@@ -464,7 +465,7 @@ export async function setOrderStatus(
   tracking: string,
   note: string,
 ): Promise<void> {
-  if (!isStaff(user)) fail("You do not have permission to do that.");
+  if (!can(user, "fulfilment")) fail("You do not have permission to do that.");
   if (next === "paid" && user.role !== "owner")
     fail("Only the owner can record that payment was received.");
   await tx(async (d) => {
@@ -628,7 +629,7 @@ export async function recordReturn(
   quantity: number,
   restock: boolean,
 ): Promise<void> {
-  if (!isStaff(user)) fail("You do not have permission to do that.");
+  if (!canAny(user, ["fulfilment", "customers"])) fail("You do not have permission to do that.");
   if (!Number.isSafeInteger(quantity) || quantity < 1) fail("Enter the returned quantity.");
   await tx(async (d) => {
     const [line] = await d.rows<{ id: string; quantity: number; returned: string | null }>(
@@ -701,7 +702,7 @@ export async function decideTradeAccount(
   tradeId: string,
   approve: boolean,
 ): Promise<void> {
-  if (!["owner", "staff"].includes(user.role)) fail("You do not have permission to do that.");
+  if (!can(user, "customers")) fail("You do not have permission to do that.");
   await tx(async (d) => {
     const r = await d.exec(
       "UPDATE wholesale_profiles SET approval_status = ? WHERE organisation_id = ?",

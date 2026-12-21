@@ -14,6 +14,7 @@ import {
 import { parseNic } from "../lib/nic";
 import { decryptMfa, encryptMfa, passwordHash, totp, verifyPassword } from "../../backend/auth";
 import { db, tx, type Db } from "./db";
+import { ALL_PERMISSIONS, ROLE_DEFAULTS, can, type Permission } from "../lib/permissions";
 
 export type Role =
   | "owner"
@@ -24,9 +25,10 @@ export type Role =
   | "retail"
   | "wholesale"
   | "sl_head"
-  | "sl_officer";
+  | "sl_officer"
+  | "uk_staff";
 /** UK Super Admin roles. */
-export const STAFF_ROLES: readonly Role[] = ["owner", "staff", "warehouse", "finance"];
+export const STAFF_ROLES: readonly Role[] = ["owner", "staff", "warehouse", "finance", "uk_staff"];
 /** Sri Lanka operations roles (the /operations dashboard). */
 export const OPS_ROLES: readonly Role[] = ["sl_head", "sl_officer"];
 /** Every privileged role signs in with password + authenticator code. */
@@ -38,6 +40,8 @@ export type User = {
   organisationId: string;
   organisationName: string;
   locale: "en" | "si" | "ta";
+  /** Effective staff permissions (empty for customers and suppliers). */
+  permissions?: Permission[];
 };
 
 export const SESSION_COOKIE = "__Host-hos_session";
@@ -71,7 +75,9 @@ export function nicLookup(canonical: string): Buffer {
 export function sealPii(text: string): string {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", appKey("pii"), iv);
-  return Buffer.concat([iv, c.update(text, "utf8"), c.final(), c.getAuthTag()]).toString("base64url");
+  return Buffer.concat([iv, c.update(text, "utf8"), c.final(), c.getAuthTag()]).toString(
+    "base64url",
+  );
 }
 export function openPii(blob: string): string {
   const b = Buffer.from(blob, "base64url");
@@ -207,7 +213,7 @@ export async function login(
   const [account] = nic
     ? await db().rows<AccountRow>(
         ACCOUNT_SQL +
-          " JOIN artisan_identities ai ON ai.account_id = a.id WHERE ai.nic_lookup = ? AND m.role_code = 'supplier' LIMIT 1",
+          " JOIN artisan_identities ai ON ai.account_id = a.id WHERE ai.nic_lookup = ? AND ai.identity_status = 'verified' AND m.role_code = 'supplier' LIMIT 1",
         [nicLookup(nic.canonical)],
       )
     : await db().rows<AccountRow>(ACCOUNT_SQL + " WHERE a.email = ? LIMIT 1", [email]);
@@ -288,17 +294,47 @@ export async function login(
       sha("throttle:account:" + email),
     ]);
   });
-  return { token, user: toUser(account) };
+  return {
+    token,
+    user: toUser(account, await effectivePermissions(account.id, account.role_code)),
+  };
 }
 
-const toUser = (a: AccountRow): User => ({
+const toUser = (a: AccountRow, permissions: Permission[] = []): User => ({
   id: a.id,
   email: a.email ?? "",
   role: a.role_code,
   organisationId: a.organisation_id,
   organisationName: a.organisation_name,
   locale: a.locale,
+  permissions,
 });
+
+/** Owner: everything. Other staff: the owner's explicit grants if any, otherwise the role's defaults. */
+export async function effectivePermissions(accountId: string, role: Role): Promise<Permission[]> {
+  if (role === "owner") return [...ALL_PERMISSIONS];
+  if (!MFA_ROLES.includes(role)) return [];
+  let grants: { permission: string }[] = [];
+  try {
+    grants = await db().rows<{ permission: string }>(
+      "SELECT permission FROM staff_permissions WHERE account_id = ?",
+      [accountId],
+    );
+  } catch {
+    grants = []; // before database update 012 is installed
+  }
+  const valid = grants
+    .map((g) => g.permission)
+    .filter((p): p is Permission => (ALL_PERMISSIONS as string[]).includes(p));
+  return grants.length ? valid : [...(ROLE_DEFAULTS[role] ?? [])];
+}
+
+/** Throws unless the user holds at least one of the permissions. */
+export function requirePermission(user: User | null, ...perms: Permission[]): User {
+  if (!user || !perms.some((p) => can(user, p)))
+    throw new AuthError("You do not have permission to do that.");
+  return user;
+}
 
 export async function userFromSession(token: string | undefined): Promise<User | null> {
   if (!token || !/^[\w-]{43}$/.test(token)) return null;
@@ -326,7 +362,7 @@ export async function userFromSession(token: string | undefined): Promise<User |
     "UPDATE sessions SET idle_expires_at = LEAST(absolute_expires_at, ?) WHERE token_hash = ?",
     [new Date(Date.now() + IDLE_MS), sha(token)],
   );
-  return toUser(row);
+  return toUser(row, await effectivePermissions(row.id, row.role_code));
 }
 
 export async function logout(token: string | undefined): Promise<void> {

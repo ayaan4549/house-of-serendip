@@ -206,6 +206,26 @@ const NOTES: Record<string, [string, string, string]> = {
     "එක්සත් රාජධානියට නව නැව්ගත කිරීමක් සූදානම් වෙමින් පවතී. එකතු කරන දිනයට පෙර ඔබගේ අනුමත නිෂ්පාදන සූදානම් කරන්න.",
     "ஐக்கிய இராச்சியத்துக்கான புதிய ஏற்றுமதி தயாராகிறது. சேகரிப்புத் தேதிக்குள் உங்கள் அங்கீகரிக்கப்பட்ட தயாரிப்புகளைத் தயார் செய்யுங்கள்.",
   ],
+  "goods.received": [
+    "Your goods were received at the Sri Lanka collection centre. Ask for your goods received note.",
+    "ඔබේ භාණ්ඩ ශ්‍රී ලංකා එකතු කිරීමේ මධ්‍යස්ථානයට ලැබුණි. භාණ්ඩ ලැබීම් සටහන ඉල්ලන්න.",
+    "உங்கள் பொருட்கள் இலங்கை சேகரிப்பு மையத்தில் பெறப்பட்டன. பொருள் பெறுதல் குறிப்பைக் கேளுங்கள்.",
+  ],
+  "shipment.dispatched": [
+    "A shipment containing your goods has left Sri Lanka for the UK.",
+    "ඔබේ භාණ්ඩ ඇතුළත් තොගය ශ්‍රී ලංකාවෙන් එක්සත් රාජධානියට පිටත් විය.",
+    "உங்கள் பொருட்கள் அடங்கிய சரக்கு இலங்கையிலிருந்து ஐக்கிய இராச்சியத்துக்குப் புறப்பட்டது.",
+  ],
+  "shipment.received-uk": [
+    "Your goods have arrived at the UK warehouse and are being checked.",
+    "ඔබේ භාණ්ඩ එක්සත් රාජධානියේ ගබඩාවට පැමිණ ඇති අතර ඒවා පරීක්ෂා කෙරේ.",
+    "உங்கள் பொருட்கள் ஐக்கிய இராச்சியக் களஞ்சியத்தை அடைந்துள்ளன, அவை சரிபார்க்கப்படுகின்றன.",
+  ],
+  "account.password-changed": [
+    "Your password was changed. If this was not you, contact House of Serendip straight away.",
+    "ඔබේ මුරපදය වෙනස් කරන ලදී. මෙය ඔබ නොකළේ නම්, වහාම House of Serendip අමතන්න.",
+    "உங்கள் கடவுச்சொல் மாற்றப்பட்டது. இது நீங்கள் இல்லையென்றால், உடனே House of Serendip ஐத் தொடர்புகொள்ளுங்கள்.",
+  ],
   "message.new": [
     "You have a new message.",
     "ඔබට නව පණිවිඩයක් ඇත.",

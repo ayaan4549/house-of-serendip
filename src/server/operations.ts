@@ -1,7 +1,8 @@
 // Imports, exchange rates, landed costing, goods receiving and warehouse stock.
 // Staff only. Every stock change writes an inventory movement and keeps lot balances non-negative.
 import { randomUUID } from "node:crypto";
-import { audit, type User } from "./auth";
+import { audit, requirePermission, type User } from "./auth";
+import { can } from "../lib/permissions";
 import { CatalogueError, invalidateCatalogue } from "./catalogue";
 import { db, tx, type Db } from "./db";
 
@@ -54,7 +55,7 @@ export async function addFxRate(
   effectiveAt: string,
   note: string,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "finance"]);
+  requirePermission(user, "costs");
   if (!CURRENCIES.includes(source) || source === "GBP") fail("Choose a currency other than GBP.");
   // Entered the way rates are quoted: how many units of the currency buy £1 (e.g. 385 LKR).
   if (!/^\d+(\.\d{1,8})?$/.test(rate) || Number(rate) <= 0)
@@ -118,7 +119,7 @@ export async function createImport(
   reference: string,
   trackingRef: string,
 ): Promise<string> {
-  requireOps(user, ["owner", "staff", "sl_head", "sl_officer"]);
+  requirePermission(user, "imports", "ops.shipments");
   const ref = reference.trim();
   if (!ref || ref.length > 100) fail("Enter a shipment reference.");
   const id = randomUUID();
@@ -141,7 +142,7 @@ export async function addImportLine(
   weightG: number,
   commodityCode: string,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "sl_head", "sl_officer"]);
+  requirePermission(user, "imports", "ops.shipments");
   posInt(quantity, "Quantity");
   posInt(weightG, "Weight (grams)", true);
   await tx(async (d) => {
@@ -209,10 +210,10 @@ const IMPORT_FLOW = [
   "reconciled",
 ];
 export async function setImportStatus(user: User, importId: string, status: string): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse", "sl_head", "sl_officer"]);
+  requirePermission(user, "imports", "ops.shipments");
   if (!IMPORT_FLOW.includes(status)) fail("Unknown status.");
   // Sri Lanka operations dispatch shipments; only the UK records arrival and receipt.
-  if (["sl_head", "sl_officer"].includes(user.role) && !["draft", "dispatched", "in-transit"].includes(status))
+  if (!can(user, "imports") && !["draft", "dispatched", "in-transit"].includes(status))
     fail("Only the UK team can mark a shipment as arrived or received.");
   await tx(async (d) => {
     if (status !== "draft") {
@@ -258,7 +259,7 @@ export async function createCostVersion(
   importId: string,
   kind: string,
 ): Promise<string> {
-  requireOps(user, ["owner", "staff", "finance"]);
+  requirePermission(user, "costs");
   if (!["estimate", "actual", "adjustment"].includes(kind)) fail("Choose estimate or actual.");
   const id = randomUUID();
   await tx(async (d) => {
@@ -313,7 +314,7 @@ export async function addExpense(
   versionId: string,
   e: ExpenseInput,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "finance"]);
+  requirePermission(user, "costs");
   if (!EXPENSE_KINDS.includes(e.kind)) fail("Choose the expense type.");
   if (!CURRENCIES.includes(e.currency)) fail("Choose a currency.");
   posInt(e.amountMinor, "Amount");
@@ -399,7 +400,7 @@ export async function addExpense(
 }
 
 export async function approveCostVersion(user: User, versionId: string): Promise<void> {
-  requireOps(user, ["owner", "finance"]);
+  requirePermission(user, "finance");
   await tx(async (d) => {
     const [v] = await d.rows<{ prepared_by: string; status: string; import_id: string }>(
       "SELECT prepared_by, status, import_id FROM import_cost_versions WHERE id = ? FOR UPDATE",
@@ -512,7 +513,7 @@ export async function receiveGoods(
   lines: ReceiptLineInput[],
   locationId?: string,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse"]);
+  requirePermission(user, "warehouse");
   if (!lines.length) fail("Enter what was received.");
   await tx(async (d) => {
     const [imp] = await d.rows<{ status: string }>(
@@ -673,6 +674,12 @@ export async function receiveGoods(
       "UPDATE inbound_shipments s JOIN import_shipment_lines l ON l.shipment_id = s.id SET s.received_at = COALESCE(s.received_at, UTC_TIMESTAMP(6)) WHERE l.import_id = ?",
       [importId],
     );
+    // Suppliers whose goods came through Sri Lanka operations hear that their goods reached the UK.
+    const [origin] = await d.rows<{ origin: string }>("SELECT origin FROM import_shipments WHERE id = ?", [importId]);
+    if (origin?.origin === "sri-lanka-operations") {
+      const { notifyShipmentSuppliers } = await import("./srilanka");
+      await notifyShipmentSuppliers(d, importId, "shipment.received-uk");
+    }
     await audit(d, user.id, user.organisationId, "stock.receive", "import", importId, "success", {
       receipt,
     });
@@ -687,7 +694,7 @@ export async function inspectLot(
   passed: number,
   failed: number,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse"]);
+  requirePermission(user, "warehouse");
   posInt(passed, "Passed", true);
   posInt(failed, "Failed", true);
   if (passed + failed === 0) fail("Enter the inspected quantities.");
@@ -720,7 +727,7 @@ export async function adjustStock(
   quantity: number,
   reason: string,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse"]);
+  requirePermission(user, "warehouse");
   posInt(quantity, "Quantity");
   if (!reason.trim()) fail("Give a reason for the adjustment.");
   const target: Record<string, [string, string]> = {
@@ -749,7 +756,7 @@ export async function adjustStock(
 
 /** Records a physical count; differences are moved to or from "missing" so balances match the shelf. */
 export async function countStock(user: User, lotId: string, counted: number): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse"]);
+  requirePermission(user, "warehouse");
   posInt(counted, "Counted quantity", true);
   await tx(async (d) => {
     const [b] = await d.rows<{ available_qty: number }>(
@@ -791,7 +798,7 @@ export async function countStock(user: User, lotId: string, counted: number): Pr
 
 // ---------------- reads ----------------
 export async function operationsOverview(user: User) {
-  requireOps(user);
+  requirePermission(user, "imports", "warehouse", "costs", "finance");
   const q = db();
   const imports = await q.rows<{
     id: string;
@@ -883,7 +890,7 @@ export async function operationsOverview(user: User) {
 }
 
 export async function importDetail(user: User, importId: string) {
-  requireOps(user);
+  requirePermission(user, "imports", "warehouse", "costs", "finance", "ops.shipments");
   const q = db();
   const [imp] = await q.rows<{
     id: string;

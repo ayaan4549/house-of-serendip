@@ -3,11 +3,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Boxes,
+  HandCoins,
+  KeyRound,
+  LayoutDashboard,
+  LifeBuoy,
+  PackageCheck,
+  Ship,
+  UserCog,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
+import {
+  StatCard,
+  WorkspaceShell,
+  type NavItem as ShellItem,
+} from "@/components/workspace/WorkspaceShell";
+import { LifecycleTable } from "@/components/workspace/Lifecycle";
+import { TeamManager } from "@/modules/admin/TeamManager";
 import { SignOutButton } from "@/modules/admin/AuthForms";
 import { opsText, type OpsLang } from "./ops-copy";
 import {
   getOpsDashboard,
+  getStockLifecycle,
   getRemuneration,
   opsAcceptAgreement,
   opsActivationCode,
@@ -41,7 +61,8 @@ import {
 } from "@/server/api";
 
 type Dash = Awaited<ReturnType<typeof getOpsDashboard>>;
-type Run = (work: () => Promise<unknown>, done?: string) => Promise<unknown>;
+type NavItem = ShellItem & { show: boolean };
+export type Run = (work: () => Promise<unknown>, done?: string) => Promise<unknown>;
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const sel = "w-full rounded-md border bg-background px-3 py-2 text-base";
 const money = (minor: number, cur: string) =>
@@ -134,93 +155,195 @@ export function OperationsPortal({ role, email }: { role: string; email: string 
       return undefined;
     }
   };
-  const head = role === "sl_head" || role === "owner";
+  const perms = (dash?.permissions ?? []) as string[];
+  const has = (...p: string[]) => role === "owner" || p.some((x) => perms.includes(x));
+  const head = has("ops.manage");
+  const nav: NavItem[] = [
+    { value: "overview", label: t("overview"), icon: LayoutDashboard, show: true },
+    {
+      value: "artisans",
+      label: t("artisans"),
+      icon: Users,
+      group: t("artisans"),
+      show: has("ops.artisans", "ops.products"),
+    },
+    {
+      value: "register",
+      label: t("register"),
+      icon: UserPlus,
+      group: t("artisans"),
+      show: has("ops.artisans"),
+    },
+    {
+      value: "recovery",
+      label: t("recovery"),
+      icon: KeyRound,
+      group: t("artisans"),
+      show: has("ops.artisans", "ops.manage"),
+      badge: dash?.recoveries.length,
+    },
+    {
+      value: "receiving",
+      label: t("receiving"),
+      icon: PackageCheck,
+      group: t("stock"),
+      show: has("ops.receiving", "ops.inspection", "ops.manage"),
+    },
+    { value: "lifecycle", label: t("lifecycle"), icon: Boxes, group: t("stock"), show: true },
+    {
+      value: "shipments",
+      label: t("shipments"),
+      icon: Ship,
+      group: t("stock"),
+      show: has("ops.shipments"),
+    },
+    {
+      value: "expenses",
+      label: t("expenses"),
+      icon: Wallet,
+      group: t("money"),
+      show: has("ops.expenses", "ops.manage"),
+    },
+    {
+      value: "remuneration",
+      label: t("remuneration"),
+      icon: HandCoins,
+      group: t("money"),
+      show: role === "sl_head" || role === "owner",
+    },
+    { value: "team", label: t("team"), icon: UserCog, group: t("admin"), show: role === "sl_head" },
+    { value: "help", label: t("help"), icon: LifeBuoy, group: t("admin"), show: true },
+  ].filter((n) => n.show);
+  const [section, setSection] = useState("overview");
+  const roleLabel =
+    role === "owner"
+      ? "UK owner (oversight)"
+      : role === "sl_head"
+        ? "Partner & Head of Sri Lankan Operations"
+        : "Operations team";
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {email} ·{" "}
-            {role === "owner"
-              ? "UK owner (oversight)"
-              : role === "sl_head"
-                ? "Head of Operations"
-                : "Operations Officer"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {(["en", "si", "ta"] as OpsLang[]).map((l) => (
-            <Button
-              key={l}
-              size="sm"
-              variant={l === lang ? "default" : "outline"}
-              onClick={() => {
-                setLang(l);
-                try {
-                  localStorage.setItem("hos-ops-lang", l);
-                } catch {
-                  /* ignore */
-                }
-              }}
+    <WorkspaceShell
+      title={t("title")}
+      storageKey="operations"
+      subtitle={`${email} · ${roleLabel}`}
+      nav={nav}
+      value={section}
+      onChange={setSection}
+      actions={
+        <>
+          <div
+            className="flex overflow-hidden rounded-md border"
+            role="group"
+            aria-label="Language"
+          >
+            {(["en", "si", "ta"] as OpsLang[]).map((l) => (
+              <button
+                key={l}
+                className={`px-2.5 py-1.5 text-sm ${l === lang ? "bg-primary text-primary-foreground" : ""}`}
+                aria-pressed={l === lang}
+                onClick={() => {
+                  setLang(l);
+                  try {
+                    localStorage.setItem("hos-ops-lang", l);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              >
+                {l === "en" ? "EN" : l === "si" ? "සිං" : "தமி"}
+              </button>
+            ))}
+          </div>
+          {role === "owner" && (
+            <a
+              href="/admin"
+              className="hidden rounded-md border px-3 py-1.5 text-sm sm:inline-block"
             >
-              {l === "en" ? "English" : l === "si" ? "සිංහල" : "தமிழ்"}
-            </Button>
-          ))}
+              Super Admin
+            </a>
+          )}
           <SignOutButton />
-        </div>
-      </div>
+        </>
+      }
+    >
       {note && (
         <p
           role="status"
-          className="mt-4 whitespace-pre-line rounded border bg-secondary/40 p-3 text-sm"
+          className="mb-4 whitespace-pre-line rounded border bg-secondary/40 p-3 text-sm"
         >
           {note}
         </p>
       )}
       {!dash ? (
-        <p className="mt-6">…</p>
+        <p className="text-muted-foreground">…</p>
       ) : (
-        <Tabs defaultValue="overview" className="mt-6">
-          <TabsList className="flex h-auto flex-wrap">
-            <TabsTrigger value="overview">{t("overview")}</TabsTrigger>
-            <TabsTrigger value="artisans">{t("artisans")}</TabsTrigger>
-            <TabsTrigger value="register">{t("register")}</TabsTrigger>
-            <TabsTrigger value="receiving">{t("receiving")}</TabsTrigger>
-            <TabsTrigger value="shipments">{t("shipments")}</TabsTrigger>
-            <TabsTrigger value="expenses">{t("expenses")}</TabsTrigger>
-            <TabsTrigger value="recovery">{t("recovery")}</TabsTrigger>
-            {head && <TabsTrigger value="remuneration">{t("remuneration")}</TabsTrigger>}
-          </TabsList>
-          <TabsContent value="overview" className="mt-6">
-            <Overview dash={dash} t={t} />
-          </TabsContent>
-          <TabsContent value="artisans" className="mt-6">
+        <>
+          {section === "overview" && <Overview dash={dash} t={t} />}
+          {section === "artisans" && (
             <Artisans dash={dash} t={t} run={run} head={head} lang={lang} />
-          </TabsContent>
-          <TabsContent value="register" className="mt-6">
-            <Register t={t} run={run} />
-          </TabsContent>
-          <TabsContent value="receiving" className="mt-6">
-            <Receiving dash={dash} t={t} run={run} head={head} />
-          </TabsContent>
-          <TabsContent value="shipments" className="mt-6">
-            <Shipments dash={dash} t={t} run={run} />
-          </TabsContent>
-          <TabsContent value="expenses" className="mt-6">
-            <Expenses t={t} run={run} />
-          </TabsContent>
-          <TabsContent value="recovery" className="mt-6">
-            <Recovery dash={dash} run={run} />
-          </TabsContent>
-          {head && (
-            <TabsContent value="remuneration" className="mt-6">
-              <Remuneration owner={role === "owner"} run={run} />
-            </TabsContent>
           )}
-        </Tabs>
+          {section === "register" && <Register t={t} run={run} />}
+          {section === "recovery" && <Recovery dash={dash} run={run} />}
+          {section === "receiving" && <Receiving dash={dash} t={t} run={run} head={head} />}
+          {section === "lifecycle" && <OpsLifecycle />}
+          {section === "shipments" && <Shipments dash={dash} t={t} run={run} />}
+          {section === "expenses" && <Expenses t={t} run={run} />}
+          {section === "remuneration" && <Remuneration owner={role === "owner"} run={run} />}
+          {section === "team" && <TeamManager scope="head" />}
+          {section === "help" && <OpsHelp />}
+        </>
       )}
-    </main>
+    </WorkspaceShell>
+  );
+}
+
+function OpsLifecycle() {
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof getStockLifecycle>>>([]);
+  useEffect(() => {
+    getStockLifecycle().then(setRows, () => setRows([]));
+  }, []);
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Where every approved product is, from the artisan to the customer. Sri Lanka stock never
+        counts as UK shop stock.
+      </p>
+      <LifecycleTable rows={rows} />
+    </div>
+  );
+}
+
+function OpsHelp() {
+  return (
+    <div className="max-w-3xl space-y-4 text-base leading-relaxed">
+      <Box title="The monthly cycle">
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Register and verify artisans, record consent, and give them an activation code.</li>
+          <li>Submit their products for UK approval, with photos.</li>
+          <li>
+            Create the month's shipment with its collection deadline, then notify the artisans.
+          </li>
+          <li>
+            Receive goods at the collection centre, print the goods received note and labels, and
+            inspect them.
+          </li>
+          <li>Add passed goods to the shipment, upload export documents, and dispatch.</li>
+          <li>The UK team receives the shipment; artisans are told automatically.</li>
+        </ol>
+      </Box>
+      <Box title="Rules that protect artisans">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            Never ask for, set or write down an artisan's password. They choose it with their
+            activation code.
+          </li>
+          <li>Show the NIC number only when needed; every full view is recorded.</li>
+          <li>Recovery always needs a second person to approve.</li>
+          <li>Do not keep copies of identity cards unless the UK asks for one.</li>
+        </ul>
+      </Box>
+      <p className="text-sm text-muted-foreground">Questions: info@houseofserendip.com</p>
+    </div>
   );
 }
 
@@ -236,7 +359,8 @@ function Overview({ dash, t }: { dash: Dash; t: T }) {
     [t("approvedProducts"), c.approvedProducts],
     [t("localStock"), c.localStock],
     [t("awaitingInspection"), c.awaitingInspection],
-    [t("currentShipments"), c.currentShipments],
+    [t("plannedShipments"), c.plannedShipments],
+    [t("inTransit"), c.inTransit],
     [
       t("expensesMonth"),
       `${money(c.expensesThisMonthLkrMinor, "LKR")} · ≈ £${(c.expensesThisMonthGbpMinor / 100).toFixed(2)}`,
@@ -244,12 +368,9 @@ function Overview({ dash, t }: { dash: Dash; t: T }) {
   ];
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {tiles.map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-card p-4">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p className="mt-1 text-2xl font-medium">{value}</p>
-          </div>
+          <StatCard key={label} label={label} value={value} />
         ))}
       </div>
       <Box title={t("tasks")}>
@@ -690,6 +811,8 @@ function ProductForm({ id, dash, act }: { id: string; dash: Dash; act: Run }) {
             materials: g("materials"),
             dimensions: g("dimensions"),
             weightG: Math.round(Number(g("weight") || 0)),
+            colour: g("colour"),
+            leadTimeDays: Math.round(Number(g("leadTime") || 0)),
             proposedMinor: Math.round(Number(g("price")) * 100),
             currency: g("currency"),
             quantity: Math.round(Number(g("quantity") || 0)),
@@ -726,6 +849,12 @@ function ProductForm({ id, dash, act }: { id: string; dash: Dash; act: Run }) {
       </Field>
       <Field label="Weight of one piece (grams)">
         <Input name="weight" type="number" min={0} />
+      </Field>
+      <Field label="Colour">
+        <Input name="colour" maxLength={80} />
+      </Field>
+      <Field label="Production lead time (days)">
+        <Input name="leadTime" type="number" min={0} max={365} />
       </Field>
       <Field label="Quantity available">
         <Input name="quantity" type="number" min={1} required />
@@ -874,17 +1003,23 @@ function Register({ t, run }: { t: T; run: Run }) {
 function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: boolean }) {
   const [org, setOrg] = useState("");
   const [lines, setLines] = useState<
-    { productId: string; expected: string; received: string; damaged: string }[]
+    { productId: string; expected: string; received: string; damaged: string; bin: string }[]
   >([]);
+  // One id per receipt form: pressing the button twice (or a slow connection) never records it twice.
+  const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const [inspect, setInspect] = useState<Record<string, { passed: string; failed: string }>>({});
   const products = dash.artisanProducts.filter((p) => p.artisan_id === org);
   async function receive(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const file = f.get("document") as File | null;
+    const documentBase64 = file && file.size ? await fileBase64(file) : "";
     const r = await run(
       () =>
         opsRecordCollection({
           data: {
+            operationId,
+            documentBase64,
             orgId: org,
             locationId: String(f.get("location") ?? ""),
             importId: String(f.get("importId") ?? ""),
@@ -895,6 +1030,7 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
               expected: Number(l.expected || 0),
               received: Number(l.received || 0),
               damaged: Number(l.damaged || 0),
+              bin: l.bin,
             })),
           },
         }),
@@ -902,6 +1038,7 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
     );
     if (r) {
       setLines([]);
+      setOperationId(crypto.randomUUID());
       window.open(`/operations-grn?id=${r}`, "_blank");
     }
   }
@@ -962,7 +1099,7 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
             {org && (
               <>
                 {lines.map((l, i) => (
-                  <div key={i} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr]">
+                  <div key={i} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
                     <select
                       className={sel}
                       value={l.productId}
@@ -997,6 +1134,14 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
                         required={k !== "damaged"}
                       />
                     ))}
+                    <Input
+                      placeholder="Shelf / bin"
+                      aria-label="Storage location"
+                      value={l.bin}
+                      onChange={(e) =>
+                        setLines(lines.map((x, j) => (j === i ? { ...x, bin: e.target.value } : x)))
+                      }
+                    />
                   </div>
                 ))}
                 <Button
@@ -1005,7 +1150,7 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
                   onClick={() =>
                     setLines([
                       ...lines,
-                      { productId: "", expected: "", received: "", damaged: "0" },
+                      { productId: "", expected: "", received: "", damaged: "0", bin: "" },
                     ])
                   }
                 >
@@ -1014,6 +1159,9 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
               </>
             )}
             <Input name="note" placeholder="Note (optional)" aria-label="Note" />
+            <Field label="Photo or document (optional, PDF/JPEG/PNG under 4 MB)">
+              <Input name="document" type="file" accept="application/pdf,image/jpeg,image/png" />
+            </Field>
             <Button type="submit" size="lg" disabled={!org || !lines.length}>
               {t("receiveGoods")}
             </Button>
@@ -1140,37 +1288,76 @@ function Receiving({ dash, t, run, head }: { dash: Dash; t: T; run: Run; head: b
       </Box>
 
       <Box title={t("locations")}>
-        <ul className="mb-3 text-sm">
+        <div className="grid gap-3 md:grid-cols-2">
           {dash.locations.map((l) => (
-            <li key={l.id}>
-              {l.name} ({l.code}) {l.active ? "" : "· closed"} {l.address ? `· ${l.address}` : ""}
-            </li>
+            <div
+              key={l.id}
+              className={`rounded border p-3 text-sm ${l.active ? "" : "opacity-60"}`}
+            >
+              <p className="font-medium">
+                {l.name} <span className="font-mono text-xs">{l.code}</span>{" "}
+                {l.active ? "" : "· closed"}
+              </p>
+              {l.address && <p>{l.address}</p>}
+              {l.contact_name && <p>Contact: {l.contact_name}</p>}
+              {l.opening_hours && <p>Hours: {l.opening_hours}</p>}
+              {l.instructions && <p className="mt-1 text-muted-foreground">{l.instructions}</p>}
+            </div>
           ))}
-        </ul>
+        </div>
         {head && (
           <form
-            className="grid gap-2 sm:grid-cols-[1fr_2fr_2fr_auto]"
+            className="mt-4 grid gap-2 sm:grid-cols-3"
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
+              const g = (k: string) => String(f.get(k) ?? "");
               void run(
                 () =>
                   opsSaveLocation({
                     data: {
-                      code: String(f.get("code")),
-                      name: String(f.get("name")),
-                      address: String(f.get("address") ?? ""),
-                      active: true,
+                      code: g("code"),
+                      name: g("name"),
+                      address: g("address"),
+                      contact: g("contact"),
+                      hours: g("hours"),
+                      instructions: g("instructions"),
+                      active: f.get("active") === "on",
                     },
                   }),
                 "Collection centre saved.",
               );
             }}
           >
-            <Input name="code" placeholder="Code, e.g. COLOMBO" required aria-label="Code" />
-            <Input name="name" placeholder="Name" required aria-label="Name" />
-            <Input name="address" placeholder="Address" aria-label="Address" />
-            <Button type="submit">{t("save")}</Button>
+            <p className="text-sm text-muted-foreground sm:col-span-3">
+              Add a centre, or enter an existing code to update it.
+            </p>
+            <Field label="Code">
+              <Input name="code" placeholder="COLOMBO" required />
+            </Field>
+            <Field label="Name">
+              <Input name="name" required />
+            </Field>
+            <Field label="Contact person">
+              <Input name="contact" />
+            </Field>
+            <Field label="Address">
+              <Input name="address" />
+            </Field>
+            <Field label="Opening hours">
+              <Input name="hours" placeholder="Mon–Sat 9:00–17:00" />
+            </Field>
+            <label className="flex items-center gap-2 self-end text-sm">
+              <input type="checkbox" name="active" defaultChecked /> Open
+            </label>
+            <div className="sm:col-span-3">
+              <Field label="Collection instructions for artisans">
+                <Textarea name="instructions" rows={2} maxLength={1000} />
+              </Field>
+            </div>
+            <Button type="submit" className="sm:col-span-3">
+              {t("save")}
+            </Button>
           </form>
         )}
       </Box>
@@ -1195,6 +1382,7 @@ function Shipments({ dash, t, run }: { dash: Dash; t: T; run: Run }) {
     <div className="space-y-6">
       <Box title={t("newShipment")}>
         <ScheduleForm
+          locations={dash.locations}
           onSave={(v) => act(() => opsCreateShipment({ data: v }), "Shipment created.")}
         />
       </Box>
@@ -1216,13 +1404,18 @@ type ScheduleValues = {
   grossWeightG: number;
   packingNote: string;
   tracking: string;
+  cycle: string;
+  locationId: string;
+  instructions: string;
 };
 function ScheduleForm({
   initial,
+  locations,
   onSave,
   fixedRef,
 }: {
   initial?: Partial<ScheduleValues>;
+  locations: Dash["locations"];
   onSave: (v: ScheduleValues) => void;
   fixedRef?: boolean;
 }) {
@@ -1244,6 +1437,9 @@ function ScheduleForm({
           grossWeightG: Math.round(Number(g("weightKg") || 0) * 1000),
           packingNote: g("packingNote"),
           tracking: g("tracking"),
+          cycle: g("cycle"),
+          locationId: g("locationId"),
+          instructions: g("instructions"),
         });
       }}
     >
@@ -1257,10 +1453,25 @@ function ScheduleForm({
           />
         </Field>
       )}
-      <Field label="Air or sea">
-        <select name="mode" className={sel} defaultValue={initial?.mode ?? "sea"}>
+      <Field label="Monthly cycle">
+        <Input name="cycle" placeholder="January 2027" defaultValue={initial?.cycle ?? ""} />
+      </Field>
+      <Field label="Freight method">
+        <select name="mode" className={sel} defaultValue={initial?.mode ?? "air"}>
+          <option value="air">Air cargo (primary)</option>
           <option value="sea">Sea freight</option>
-          <option value="air">Air cargo</option>
+        </select>
+      </Field>
+      <Field label="Collection centre">
+        <select name="locationId" className={sel} defaultValue={initial?.locationId ?? ""}>
+          <option value="">—</option>
+          {locations
+            .filter((l) => l.active)
+            .map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
         </select>
       </Field>
       <Field label="Collection deadline">
@@ -1290,9 +1501,14 @@ function ScheduleForm({
       <Field label="Tracking reference">
         <Input name="tracking" defaultValue={initial?.tracking ?? ""} />
       </Field>
-      <div className="sm:col-span-3">
+      <div className="sm:col-span-2">
         <Field label="Packing details">
           <Input name="packingNote" defaultValue={initial?.packingNote ?? ""} />
+        </Field>
+      </div>
+      <div className="sm:col-span-3">
+        <Field label="Shipment instructions">
+          <Input name="instructions" maxLength={1000} defaultValue={initial?.instructions ?? ""} />
         </Field>
       </div>
       <Button type="submit" className="self-end">
@@ -1340,9 +1556,13 @@ function ShipmentCard({ s, dash, t, act }: { s: Ship; dash: Dash; t: T; act: Run
           <div className="mt-2">
             <ScheduleForm
               fixedRef
+              locations={dash.locations}
               initial={{
                 ...s,
-                mode: s.transport_mode ?? "sea",
+                cycle: s.cycle_label ?? "",
+                locationId: s.collection_location_id ?? "",
+                instructions: s.instructions ?? "",
+                mode: s.transport_mode ?? "air",
                 plannedDispatch: s.planned ?? "",
                 deadline: s.deadline ?? "",
                 eta: s.eta ?? "",
@@ -1525,7 +1745,7 @@ function ShipmentCard({ s, dash, t, act }: { s: Ship; dash: Dash; t: T; act: Run
 
 // ------------------------------------------------------------------ expenses
 type Exp = Awaited<ReturnType<typeof opsExpenses>>[number];
-function Expenses({ t, run }: { t: T; run: Run }) {
+export function Expenses({ t, run }: { t: T; run: Run }) {
   const [list, setList] = useState<Exp[]>([]);
   const [ships, setShips] = useState<Ship[]>([]);
   const load = async () => {
@@ -1742,7 +1962,7 @@ function Recovery({ dash, run }: { dash: Dash; run: Run }) {
 
 // ------------------------------------------------------------------ remuneration
 type Rem = Awaited<ReturnType<typeof getRemuneration>>[number];
-function Remuneration({ owner, run }: { owner: boolean; run: Run }) {
+export function Remuneration({ owner, run }: { owner: boolean; run: Run }) {
   const [list, setList] = useState<Rem[]>([]);
   const [ref, setRef] = useState<Record<string, string>>({});
   const load = async () => setList(await getRemuneration());
@@ -1760,6 +1980,26 @@ function Remuneration({ owner, run }: { owner: boolean; run: Run }) {
         Recorded by the UK owner only. Nothing is calculated or paid automatically; commissions or
         profit shares need a formal agreement approved by the founder first.
       </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(["recorded", "approved", "paid"] as const).map((st) => {
+          const byCur = new Map<string, number>();
+          for (const r of list.filter((x) => x.status === st))
+            byCur.set(r.currency, (byCur.get(r.currency) ?? 0) + r.amount_minor);
+          return (
+            <StatCard
+              key={st}
+              label={
+                st === "recorded"
+                  ? "Recorded, awaiting approval"
+                  : st === "approved"
+                    ? "Approved, not yet paid"
+                    : "Paid"
+              }
+              value={byCur.size ? [...byCur].map(([c, m]) => money(m, c)).join(" · ") : "0.00"}
+            />
+          );
+        })}
+      </div>
       {owner && (
         <form
           className="grid gap-2 sm:grid-cols-6"
@@ -1789,6 +2029,7 @@ function Remuneration({ owner, run }: { owner: boolean; run: Run }) {
             <option value="management-fee">Management fee</option>
             <option value="shipment-coordination">Shipment coordination fee</option>
             <option value="approved-expense-reimbursement">Expense reimbursement</option>
+            <option value="incentive">Approved performance incentive</option>
             <option value="other">Other</option>
           </select>
           <Input

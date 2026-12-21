@@ -13,6 +13,7 @@ import m008 from "../../docs/database/migrations/008_supplier_messages.up.sql?ra
 import m009 from "../../docs/database/migrations/009_operations.up.sql?raw";
 import m010 from "../../docs/database/migrations/010_email_reservations.up.sql?raw";
 import m011 from "../../docs/database/migrations/011_sri_lanka_operations.up.sql?raw";
+import m012 from "../../docs/database/migrations/012_permissions_lifecycle.up.sql?raw";
 
 export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["001_identity", m001],
@@ -26,6 +27,7 @@ export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["009_operations", m009],
   ["010_email_reservations", m010],
   ["011_sri_lanka_operations", m011],
+  ["012_permissions_lifecycle", m012],
 ];
 
 /** Splits a migration file into statements; files contain no procedures or string semicolons. */

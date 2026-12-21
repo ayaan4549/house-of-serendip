@@ -1,4 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import {
+  BarChart3,
+  Boxes,
+  FileText,
+  Globe,
+  Landmark,
+  LayoutDashboard,
+  Mail,
+  Package,
+  ScrollText,
+  Settings,
+  ShoppingCart,
+  Ship,
+  Users,
+  UserCog,
+} from "lucide-react";
 import { AdminWorkspace } from "@/modules/admin/AdminWorkspace";
 import { SignInForm, SignOutButton } from "@/modules/admin/AuthForms";
 import { ContentEditor } from "@/modules/admin/ContentEditor";
@@ -9,10 +26,10 @@ import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
 import { EmailSettings } from "@/modules/admin/EmailSettings";
 import { AuditLog, TeamManager } from "@/modules/admin/TeamManager";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ExecutiveOverview, SriLankaOversight } from "@/modules/admin/ExecutiveOverview";
+import { WorkspaceShell, type NavItem } from "@/components/workspace/WorkspaceShell";
+import { can, canAny, hasUkWorkspace, workspaceFor } from "@/lib/permissions";
 import { getSession } from "@/server/api";
-
-const STAFF = ["owner", "staff", "warehouse", "finance"];
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -28,97 +45,169 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const session = Route.useLoaderData();
+  const user = session.user;
+  // People without UK permissions go to their own workspace.
+  useEffect(() => {
+    if (user && !hasUkWorkspace(user)) window.location.replace(workspaceFor(user));
+  }, [user]);
   // Until a database is attached to this deployment, keep showing the existing demonstration.
   if (!session.databaseReady) return <AdminWorkspace />;
-  if (!session.user) return <SignInForm title="Super Admin sign-in" />;
-  if (!STAFF.includes(session.user.role)) {
+  if (!user) return <SignInForm title="Super Admin sign-in" />;
+  if (!hasUkWorkspace(user))
     return (
       <section className="mx-auto max-w-md px-4 py-16">
-        <h1 className="font-serif text-2xl">No access</h1>
-        <p className="mt-2 text-muted-foreground">
-          Your account does not have access to the Super Admin dashboard.
-          {["sl_head", "sl_officer"].includes(session.user.role) && (
-            <>
-              {" "}
-              Please use the <a href="/operations" className="underline">Sri Lanka operations dashboard</a>.
-            </>
-          )}
-        </p>
+        <h1 className="font-serif text-2xl">Taking you to your workspace…</h1>
         <div className="mt-6">
           <SignOutButton />
         </div>
       </section>
     );
-  }
+  return <AdminShell user={user} />;
+}
+
+type SessionUser = NonNullable<ReturnType<typeof Route.useLoaderData>["user"]>;
+
+function AdminShell({ user }: { user: SessionUser }) {
+  const owner = user.role === "owner";
+  const nav = useMemo(() => {
+    const items: (NavItem & { show: boolean })[] = [
+      {
+        value: "overview",
+        label: "Business overview",
+        icon: LayoutDashboard,
+        group: "Executive",
+        show: true,
+      },
+      {
+        value: "srilanka",
+        label: "Sri Lanka oversight",
+        icon: Globe,
+        group: "Executive",
+        show: owner || can(user, "suppliers"),
+      },
+      {
+        value: "catalogue",
+        label: "Products & collections",
+        icon: Package,
+        group: "Commercial",
+        show: canAny(user, ["catalogue", "pricing"]),
+      },
+      {
+        value: "suppliers",
+        label: "Suppliers & agreements",
+        icon: Users,
+        group: "Commercial",
+        show: can(user, "suppliers"),
+      },
+      {
+        value: "orders",
+        label: "Orders & trade",
+        icon: ShoppingCart,
+        group: "Commercial",
+        show: canAny(user, ["fulfilment", "customers", "finance"]),
+      },
+      {
+        value: "operations",
+        label: "Imports, costs & stock",
+        icon: Ship,
+        group: "UK operations",
+        show: canAny(user, ["imports", "warehouse", "costs", "finance"]),
+      },
+      {
+        value: "lifecycle",
+        label: "Stock journey",
+        icon: Boxes,
+        group: "UK operations",
+        show: canAny(user, ["imports", "warehouse", "finance", "catalogue"]),
+      },
+      {
+        value: "finance",
+        label: "Finance & settlements",
+        icon: Landmark,
+        group: "Finance",
+        show: can(user, "finance"),
+      },
+      {
+        value: "content",
+        label: "Website content",
+        icon: FileText,
+        group: "Website",
+        show: can(user, "content"),
+      },
+      {
+        value: "email",
+        label: "Email & settings",
+        icon: Mail,
+        group: "Website",
+        show: owner || user.role === "staff",
+      },
+      {
+        value: "team",
+        label: "Team & permissions",
+        icon: UserCog,
+        group: "Administration",
+        show: owner,
+      },
+      {
+        value: "audit",
+        label: "Audit log",
+        icon: ScrollText,
+        group: "Administration",
+        show: owner,
+      },
+      { value: "system", label: "System", icon: Settings, group: "Administration", show: owner },
+    ];
+    return items.filter((i) => i.show);
+  }, [user, owner]);
+  const [section, setSection] = useState(() => {
+    if (typeof window === "undefined") return "overview";
+    const h = window.location.hash.slice(1);
+    return nav.some((n) => n.value === h) ? h : "overview";
+  });
+  const go = (v: string) => {
+    setSection(v);
+    history.replaceState(null, "", `#${v}`);
+  };
   return (
-    <section className="mx-auto max-w-6xl px-4 py-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl">Super Admin</h1>
-          <p className="text-sm text-muted-foreground">
-            Signed in as {session.user.email} ({session.user.role})
-          </p>
-        </div>
-        <SignOutButton />
-      </div>
-      <Tabs defaultValue="content" className="mt-8">
-        <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="content">Website content</TabsTrigger>
-          <TabsTrigger value="catalogue">Products &amp; collections</TabsTrigger>
-          <TabsTrigger value="suppliers">Suppliers</TabsTrigger>
-          <TabsTrigger value="operations">Imports &amp; stock</TabsTrigger>
-          <TabsTrigger value="orders">Orders &amp; trade</TabsTrigger>
-          {["owner", "staff"].includes(session.user.role) && (
-            <TabsTrigger value="email">Email &amp; settings</TabsTrigger>
-          )}
-          {session.user.role === "owner" && <TabsTrigger value="team">Team &amp; Sri Lanka</TabsTrigger>}
-          {session.user.role === "owner" && <TabsTrigger value="audit">Audit log</TabsTrigger>}
-          {["owner", "finance"].includes(session.user.role) && (
-            <TabsTrigger value="finance">Finance</TabsTrigger>
-          )}
-          {session.user.role === "owner" && <TabsTrigger value="system">System</TabsTrigger>}
-        </TabsList>
-        <TabsContent value="content" className="mt-6">
-          <ContentEditor />
-        </TabsContent>
-        <TabsContent value="catalogue" className="mt-6">
-          <CatalogueManager />
-        </TabsContent>
-        <TabsContent value="suppliers" className="mt-6">
-          <SuppliersManager />
-        </TabsContent>
-        <TabsContent value="operations" className="mt-6">
-          <OperationsManager />
-        </TabsContent>
-        <TabsContent value="orders" className="mt-6">
-          <OrdersManager />
-        </TabsContent>
-        {session.user.role === "owner" && (
-          <TabsContent value="team" className="mt-6">
-            <TeamManager />
-          </TabsContent>
-        )}
-        {session.user.role === "owner" && (
-          <TabsContent value="audit" className="mt-6">
-            <AuditLog />
-          </TabsContent>
-        )}
-        {["owner", "staff"].includes(session.user.role) && (
-          <TabsContent value="email" className="mt-6">
-            <EmailSettings canEdit={session.user.role === "owner"} />
-          </TabsContent>
-        )}
-        {["owner", "finance"].includes(session.user.role) && (
-          <TabsContent value="finance" className="mt-6">
-            <FinanceManager />
-          </TabsContent>
-        )}
-        {session.user.role === "owner" && (
-          <TabsContent value="system" className="mt-6">
-            <SystemPanel />
-          </TabsContent>
-        )}
-      </Tabs>
-    </section>
+    <WorkspaceShell
+      title="Super Admin"
+      storageKey="admin"
+      subtitle={`Signed in as ${user.email}`}
+      nav={nav}
+      value={section}
+      onChange={go}
+      actions={
+        <>
+          {canAny(user, ["ops.artisans", "ops.manage"]) || owner ? (
+            <a
+              href="/operations"
+              className="hidden rounded-md border px-3 py-1.5 text-sm sm:inline-block"
+            >
+              Sri Lanka Operations
+            </a>
+          ) : null}
+          <SignOutButton />
+        </>
+      }
+    >
+      {section === "overview" && <ExecutiveOverview onOpen={go} />}
+      {section === "srilanka" && <SriLankaOversight owner={owner} />}
+      {section === "catalogue" && <CatalogueManager />}
+      {section === "suppliers" && <SuppliersManager />}
+      {section === "orders" && <OrdersManager />}
+      {section === "operations" && <OperationsManager />}
+      {section === "lifecycle" && <SriLankaOversight owner={false} lifecycleOnly />}
+      {section === "finance" && <FinanceManager />}
+      {section === "content" && <ContentEditor />}
+      {section === "email" && <EmailSettings canEdit={owner} />}
+      {section === "team" && <TeamManager />}
+      {section === "audit" && <AuditLog />}
+      {section === "system" && <SystemPanel />}
+      {!nav.some((n) => n.value === section) && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <BarChart3 className="h-4 w-4" /> Choose a section.
+        </p>
+      )}
+    </WorkspaceShell>
   );
 }

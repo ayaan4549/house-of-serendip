@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomUUID, randomInt } from "node:crypto";
 import { passwordHash } from "../../backend/auth";
 import { maskNic, nicMatchesBirthDate, parseNic } from "../lib/nic";
 import { audit, nicLookup, openPii, sealPii, throttle, type User } from "./auth";
+import { OPS_PERMISSIONS, can, canAny, type Permission } from "../lib/permissions";
 import { CatalogueError } from "./catalogue";
 import { db, tx, type Db, type Param } from "./db";
 import { getSettings } from "./settings";
@@ -15,14 +16,14 @@ const fail = (m: string): never => {
   throw new OpsError(m);
 };
 const sha = (v: string) => createHash("sha256").update(v).digest();
-const OPS = ["sl_head", "sl_officer", "owner"];
-export function requireOpsUser(user: User | null): User {
-  if (!user || !OPS.includes(user.role)) fail("You do not have permission to do that.");
+/** Any Sri Lanka operations permission (or the owner); pass specific permissions to narrow it. */
+export function requireOpsUser(user: User | null, ...perms: Permission[]): User {
+  if (!user || !canAny(user, perms.length ? perms : OPS_PERMISSIONS))
+    fail("You do not have permission to do that.");
   return user!;
 }
 const requireHeadOrOwner = (user: User) => {
-  if (!["sl_head", "owner"].includes(user.role))
-    fail("Only the Head of Operations or the UK owner can do that.");
+  if (!can(user, "ops.manage")) fail("Only the Head of Operations or the UK owner can do that.");
 };
 const txt = (v: unknown, label: string, max: number, required = true): string => {
   const s = typeof v === "string" ? v.trim() : "";
@@ -90,7 +91,7 @@ export type AssistedInput = {
 
 /** Operations officer registers an artisan. The account stays pending until identity, consent and activation. */
 export async function registerArtisanAssisted(user: User, input: AssistedInput): Promise<string> {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans");
   const fullName = txt(input.fullName, "Full name", 180);
   const nic = parseNic(input.nic) ?? fail("Enter a valid NIC number (old or new format).");
   const dob = txt(input.dob, "Date of birth", 10);
@@ -227,7 +228,7 @@ export async function attachSelfIdentity(
 
 // ---------------------------------------------------------------- lists and detail (masked)
 export async function listArtisans(user: User, query: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans", "ops.products", "ops.receiving");
   const q = query.trim();
   const nic = q ? parseNic(q) : null;
   const where = nic
@@ -309,7 +310,7 @@ async function identityRow(accountId: string) {
 }
 
 export async function artisanDetail(user: User, accountId: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans", "ops.products");
   const r = await identityRow(accountId);
   const people = await db().rows<{ id: string; email: string | null }>(
     "SELECT id, email FROM accounts WHERE id IN (?, ?, ?)",
@@ -395,7 +396,7 @@ export async function artisanDetail(user: User, accountId: string) {
 
 /** Full NIC and date of birth: Head of Operations or owner only, and every view is audited. */
 export async function revealIdentity(user: User, accountId: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.manage");
   requireHeadOrOwner(user);
   const r = await identityRow(accountId);
   await tx((d) =>
@@ -412,7 +413,7 @@ export async function verifyIdentity(
   method: string,
   note: string,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans");
   const how = txt(method, "How the identity was checked", 60);
   const n = txt(note, "Note", 500, false);
   await tx(async (d) => {
@@ -443,7 +444,7 @@ export async function verifyIdentity(
 }
 
 export async function recordConsent(user: User, accountId: string, version: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans");
   const v = txt(version, "Consent version", 40);
   await tx(async (d) => {
     const r = await d.exec(
@@ -459,7 +460,7 @@ export async function recordConsent(user: User, accountId: string, version: stri
 
 /** Single-use, 48-hour activation code for a verified artisan without a password. Shown once. */
 export async function issueActivationCode(user: User, accountId: string): Promise<string> {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans");
   const r = await identityRow(accountId);
   if (r.identity_status !== "verified") fail("Verify the artisan's identity first.");
   if (!r.consent_at) fail("Record the artisan's consent first.");
@@ -576,6 +577,10 @@ export async function redeemCode(
         via: challenge?.purpose ?? "printed-recovery-code",
       },
     );
+    if (challenge?.purpose !== "activate") {
+      const { notify } = await import("./suppliers");
+      await notify(d, idn!.organisation_id, "account.password-changed");
+    }
     return newRecoveryCodes(d, idn!.account_id);
   });
 }
@@ -612,7 +617,7 @@ export async function requestAssistedRecovery(
   identityCheck: string,
   note: string,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans");
   const check = txt(identityCheck, "How the identity was checked", 120);
   const n = txt(note, "Note", 500, false);
   const r = await identityRow(accountId);
@@ -647,7 +652,7 @@ export async function decideAssistedRecovery(
   approve: boolean,
   note: string,
 ): Promise<string | null> {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.manage");
   requireHeadOrOwner(user);
   const n = txt(note, "Note", 500, false);
   const code = approve ? humanCode(3) : null;
@@ -687,7 +692,7 @@ export async function decideAssistedRecovery(
 }
 
 export async function pendingRecoveries(user: User) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.artisans", "ops.manage");
   const rows = await db().rows<{
     id: string;
     account_id: string;
@@ -708,40 +713,54 @@ export async function pendingRecoveries(user: User) {
     requester: r.requester,
     check: r.identity_check,
     created: new Date(r.created_at).toISOString(),
-    canDecide: ["sl_head", "owner"].includes(user.role) && r.requested_by !== user.id,
+    canDecide: can(user, "ops.manage") && r.requested_by !== user.id,
   }));
 }
 
 // ---------------------------------------------------------------- collection centres (existing locations table)
-export async function saveCollectionLocation(
-  user: User,
-  code: string,
-  name: string,
-  address: string,
-  active: boolean,
-) {
-  requireOpsUser(user);
+export type LocationInput = {
+  code: string;
+  name: string;
+  address: string;
+  contact: string;
+  hours: string;
+  instructions: string;
+  active: boolean;
+};
+export async function saveCollectionLocation(user: User, input: LocationInput) {
+  const { code, name, address, active } = input;
+  requireOpsUser(user, "ops.manage");
   requireHeadOrOwner(user);
   const c = txt(code, "Code", 40)
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, "");
   const n = txt(name, "Name", 120);
+  const extra = [
+    txt(input.contact, "Contact person", 160, false) || null,
+    txt(input.hours, "Opening hours", 200, false) || null,
+    txt(input.instructions, "Collection instructions", 1000, false) || null,
+  ];
   await tx(async (d) => {
     const [existing] = await d.rows<{ id: string; country: string }>(
       "SELECT id, country FROM locations WHERE code = ?",
       [`LK-${c}`],
     );
     if (existing)
-      await d.exec("UPDATE locations SET name = ?, address = ?, active = ? WHERE id = ?", [
-        n,
-        txt(address, "Address", 300, false) || null,
-        active ? 1 : 0,
-        existing.id,
-      ]);
+      await d.exec(
+        "UPDATE locations SET name = ?, address = ?, active = ?, contact_name = ?, opening_hours = ?, instructions = ? WHERE id = ? AND country = 'LK'",
+        [n, txt(address, "Address", 300, false) || null, active ? 1 : 0, ...extra, existing.id],
+      );
     else
       await d.exec(
-        "INSERT INTO locations (id, code, name, country, address, active) VALUES (?,?,?, 'LK', ?, ?)",
-        [randomUUID(), `LK-${c}`, n, txt(address, "Address", 300, false) || null, active ? 1 : 0],
+        "INSERT INTO locations (id, code, name, country, address, active, contact_name, opening_hours, instructions) VALUES (?,?,?, 'LK', ?, ?, ?, ?, ?)",
+        [
+          randomUUID(),
+          `LK-${c}`,
+          n,
+          txt(address, "Address", 300, false) || null,
+          active ? 1 : 0,
+          ...extra,
+        ],
       );
     await audit(d, user.id, null, "ops.location-saved", "location", null, "success", {
       code: `LK-${c}`,
@@ -758,10 +777,29 @@ export async function recordCollection(
     importId: string;
     date: string;
     note: string;
-    lines: { productId: string; expected: number; received: number; damaged: number }[];
+    /** Generated once per form; a repeated submission returns the first receipt instead of a duplicate. */
+    operationId?: string;
+    documentBase64?: string;
+    lines: {
+      productId: string;
+      expected: number;
+      received: number;
+      damaged: number;
+      bin?: string;
+    }[];
   },
 ): Promise<string> {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.receiving");
+  const opId =
+    input.operationId && /^[0-9a-f-]{36}$/i.test(input.operationId) ? input.operationId : null;
+  if (opId) {
+    const [done] = await db().rows<{ id: string }>(
+      "SELECT id FROM goods_collections WHERE operation_id = ?",
+      [opId],
+    );
+    if (done) return done.id;
+  }
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("Enter the date the goods were received.");
   if (!input.lines.length || input.lines.length > 50) fail("Add at least one product.");
   const id = randomUUID();
@@ -777,6 +815,9 @@ export async function recordCollection(
       [input.locationId],
     );
     if (!loc) fail("Choose a Sri Lanka collection centre.");
+    const docId = input.documentBase64
+      ? await storePrivate(d, input.orgId, Buffer.from(input.documentBase64, "base64"))
+      : null;
     if (input.importId) {
       const [imp] = await d.rows<{ status: string }>(
         "SELECT status FROM import_shipments WHERE id = ?",
@@ -785,7 +826,7 @@ export async function recordCollection(
       if (!imp || imp.status !== "draft") fail("That shipment is no longer open for goods.");
     }
     await d.exec(
-      "INSERT INTO goods_collections (id, artisan_id, location_id, import_id, collected_by, collected_on, note) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO goods_collections (id, artisan_id, location_id, import_id, collected_by, collected_on, note, operation_id, document_media_id) VALUES (?,?,?,?,?,?,?,?,?)",
       [
         id,
         input.orgId,
@@ -794,6 +835,8 @@ export async function recordCollection(
         user.id,
         input.date,
         txt(input.note, "Note", 500, false) || null,
+        opId,
+        docId,
       ],
     );
     for (const l of input.lines) {
@@ -815,10 +858,21 @@ export async function recordCollection(
       );
       if (!v) fail("Only this supplier's approved products can be received.");
       await d.exec(
-        "INSERT INTO goods_collection_lines (id, collection_id, variant_id, label_code, expected_qty, quantity, damaged_qty) VALUES (?,?,?,?,?,?,?)",
-        [randomUUID(), id, v!.id, `LK-${humanCode(2)}`, l.expected, l.received, l.damaged],
+        "INSERT INTO goods_collection_lines (id, collection_id, variant_id, label_code, expected_qty, quantity, damaged_qty, storage_bin) VALUES (?,?,?,?,?,?,?,?)",
+        [
+          randomUUID(),
+          id,
+          v!.id,
+          `LK-${humanCode(2)}`,
+          l.expected,
+          l.received,
+          l.damaged,
+          txt(l.bin ?? "", "Storage location", 60, false) || null,
+        ],
       );
     }
+    const { notify } = await import("./suppliers");
+    await notify(d, input.orgId, "goods.received", { date: input.date });
     await audit(d, user.id, input.orgId, "ops.goods-received", "goods_collection", id, "success");
   });
   return id;
@@ -831,7 +885,7 @@ export async function inspectCollectionLine(
   failed: number,
   note: string,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.inspection");
   await tx(async (d) => {
     const [l] = await d.rows<{ quantity: number; damaged_qty: number; passed_qty: number | null }>(
       "SELECT quantity, damaged_qty, passed_qty FROM goods_collection_lines WHERE id = ? FOR UPDATE",
@@ -867,7 +921,7 @@ export async function inspectCollectionLine(
 
 /** Goods received acknowledgement (printable): one collection, no prices. */
 export async function goodsReceivedNote(user: User, collectionId: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.receiving", "ops.inspection", "ops.artisans");
   const [c] = await db().rows<{
     artisan: string;
     location: string;
@@ -942,6 +996,9 @@ export type ScheduleInput = {
   grossWeightG: number;
   packingNote: string;
   tracking: string;
+  cycle?: string;
+  locationId?: string;
+  instructions?: string;
 };
 const optDate = (v: string, label: string) => {
   if (!v) return null;
@@ -950,7 +1007,7 @@ const optDate = (v: string, label: string) => {
 };
 
 export async function createShipmentSchedule(user: User, input: ScheduleInput): Promise<string> {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   const { createImport } = await import("./operations");
   const id = await createImport(user, input.reference, input.tracking);
   await updateShipmentSchedule(user, id, input, true);
@@ -963,7 +1020,7 @@ export async function updateShipmentSchedule(
   input: ScheduleInput,
   fresh = false,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   if (input.mode && !["air", "sea"].includes(input.mode)) fail("Choose air or sea freight.");
   await tx(async (d) => {
     const [imp] = await d.rows<{ status: string; origin: string }>(
@@ -975,7 +1032,8 @@ export async function updateShipmentSchedule(
       fail("This shipment has arrived; the UK team now manages it.");
     await d.exec(
       `UPDATE import_shipments SET origin = 'sri-lanka-operations', transport_mode = ?, collection_deadline = ?, planned_dispatch = ?, eta = ?,
-              forwarder = ?, cartons = ?, gross_weight_g = ?, packing_note = ?, tracking_ref = COALESCE(NULLIF(?, ''), tracking_ref)
+              forwarder = ?, cartons = ?, gross_weight_g = ?, packing_note = ?, tracking_ref = COALESCE(NULLIF(?, ''), tracking_ref),
+              cycle_label = ?, collection_location_id = ?, instructions = ?
         WHERE id = ?`,
       [
         input.mode || null,
@@ -989,6 +1047,9 @@ export async function updateShipmentSchedule(
           : null,
         txt(input.packingNote, "Packing details", 500, false) || null,
         txt(input.tracking, "Tracking", 160, false),
+        txt(input.cycle ?? "", "Shipment cycle", 60, false) || null,
+        input.locationId || null,
+        txt(input.instructions ?? "", "Shipment instructions", 1000, false) || null,
         importId,
       ],
     );
@@ -1006,19 +1067,32 @@ export async function updateShipmentSchedule(
 
 /** Dispatch: records the date and moves the UK import shipment to "dispatched". */
 export async function dispatchShipment(user: User, importId: string, date: string) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   const when = optDate(date, "Dispatch date") ?? fail("Enter the dispatch date.");
   const { setImportStatus } = await import("./operations");
   await setImportStatus(user, importId, "dispatched");
-  await db().exec("UPDATE import_shipments SET departure_at = ? WHERE id = ?", [
-    `${when} 12:00:00`,
-    importId,
-  ]);
+  await tx(async (d) => {
+    await d.exec("UPDATE import_shipments SET departure_at = ? WHERE id = ?", [
+      `${when} 12:00:00`,
+      importId,
+    ]);
+    await notifyShipmentSuppliers(d, importId, "shipment.dispatched");
+  });
+}
+
+/** In-app note to every supplier with goods in the shipment. */
+export async function notifyShipmentSuppliers(d: Db, importId: string, key: string) {
+  const orgs = await d.rows<{ artisan_id: string; reference: string }>(
+    "SELECT DISTINCT l.artisan_id, i.reference FROM import_shipment_lines l JOIN import_shipments i ON i.id = l.import_id WHERE l.import_id = ?",
+    [importId],
+  );
+  const { notify } = await import("./suppliers");
+  for (const o of orgs) await notify(d, o.artisan_id, key, { reference: o.reference });
 }
 
 /** In-app notification for every chosen artisan (and email where they have one). */
 export async function notifyShipmentArtisans(user: User, importId: string, orgIds: string[]) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   if (!orgIds.length || orgIds.length > 200) fail("Choose the artisans to notify.");
   const [imp] = await db().rows<{ reference: string; deadline: string | null }>(
     "SELECT reference, DATE_FORMAT(collection_deadline, '%Y-%m-%d') AS deadline FROM import_shipments WHERE id = ?",
@@ -1053,7 +1127,7 @@ export async function addToExportShipment(
   weightG: number,
   hsCode: string,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   if (!Number.isSafeInteger(quantity) || quantity < 1)
     fail("Quantity must be a whole number above zero.");
   const [ready] = await localStock("AND p.id = ?", [productId]);
@@ -1086,6 +1160,7 @@ const DOC_KINDS = [
   "packing-list",
   "commercial-invoice",
   "certificate-of-origin",
+  "freight-quotation",
   "export-licence",
   "bill-of-lading",
   "airway-bill",
@@ -1130,7 +1205,7 @@ export async function uploadExportDocument(
   reference: string,
   base64: string,
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments");
   if (!DOC_KINDS.includes(kind)) fail("Choose the document type.");
   await tx(async (d) => {
     const [imp] = await d.rows<{ id: string }>("SELECT id FROM import_shipments WHERE id = ?", [
@@ -1149,7 +1224,7 @@ export async function uploadExportDocument(
 }
 
 export async function exportShipments(user: User) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.shipments", "ops.receiving", "ops.expenses", "ops.manage");
   const imports = await db().rows<{
     id: string;
     reference: string;
@@ -1165,11 +1240,15 @@ export async function exportShipments(user: User) {
     gross_weight_g: number | null;
     packing_note: string | null;
     origin: string;
+    cycle_label: string | null;
+    collection_location_id: string | null;
+    instructions: string | null;
   }>(
     `SELECT id, reference, status, tracking_ref, transport_mode, DATE_FORMAT(collection_deadline, '%Y-%m-%d') AS deadline,
             DATE_FORMAT(planned_dispatch, '%Y-%m-%d') AS planned, DATE_FORMAT(departure_at, '%Y-%m-%d') AS dispatched,
-            DATE_FORMAT(eta, '%Y-%m-%d') AS eta, forwarder, cartons, gross_weight_g, packing_note, origin
-       FROM import_shipments ORDER BY created_at DESC LIMIT 50`,
+            DATE_FORMAT(eta, '%Y-%m-%d') AS eta, forwarder, cartons, gross_weight_g, packing_note, origin,
+            cycle_label, collection_location_id, instructions
+       FROM import_shipments WHERE origin = 'sri-lanka-operations' OR status = 'draft' ORDER BY created_at DESC LIMIT 50`,
   );
   const lines = await db().rows<{
     import_id: string;
@@ -1239,7 +1318,7 @@ export async function addOpsExpense(
     receiptBase64: string;
   },
 ) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.expenses");
   if (!EXPENSE_CATEGORIES.includes(input.category)) fail("Choose a category.");
   if (!["LKR", "GBP"].includes(input.currency)) fail("Choose LKR or GBP.");
   if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) fail("Enter the amount.");
@@ -1297,7 +1376,7 @@ export async function addOpsExpense(
 export async function decideOpsExpense(user: User, id: string, approve: boolean, note: string) {
   const settings = await getSettings();
   const allowed =
-    ["owner", "finance"].includes(user.role) ||
+    can(user, "finance") ||
     (user.role === "sl_head" && settings["ops.delegate.expenseApproval"] === "true");
   if (!allowed) fail("Expense approval belongs to the UK team unless it has been delegated.");
   const [e] = await db().rows<{
@@ -1372,7 +1451,8 @@ export async function decideOpsExpense(user: User, id: string, approve: boolean,
   if (postedTo === "shipment") {
     try {
       const { addExpense } = await import("./operations");
-      const poster = { ...user, role: user.role === "sl_head" ? ("finance" as const) : user.role };
+      // The approval above is the authority; posting itself only needs the landed-cost permission.
+      const poster: User = { ...user, permissions: [...(user.permissions ?? []), "costs"] };
       await addExpense(poster, e!.import_id!, versionId!, {
         kind: SHIPMENT_KIND[e!.category] ?? "other",
         currency: e!.currency,
@@ -1395,7 +1475,7 @@ export async function decideOpsExpense(user: User, id: string, approve: boolean,
 }
 
 export async function listOpsExpenses(user: User) {
-  requireOpsUser(user);
+  requireOpsUser(user, "ops.expenses", "ops.manage");
   const rows = await db().rows<{
     id: string;
     category: string;
@@ -1558,6 +1638,12 @@ export async function operationsDashboard(user: User) {
     currentShipments: await n(
       "SELECT COUNT(*) AS n FROM import_shipments WHERE status IN ('draft','dispatched','in-transit')",
     ),
+    plannedShipments: await n(
+      "SELECT COUNT(*) AS n FROM import_shipments WHERE origin = 'sri-lanka-operations' AND status = 'draft'",
+    ),
+    inTransit: await n(
+      "SELECT COUNT(*) AS n FROM import_shipments WHERE origin = 'sri-lanka-operations' AND status IN ('dispatched','in-transit','customs')",
+    ),
     recoveriesWaiting: await n(
       "SELECT COUNT(*) AS n FROM assisted_recoveries WHERE status = 'pending'",
     ),
@@ -1617,6 +1703,7 @@ export async function operationsDashboard(user: User) {
       tasks.push(`Collection deadline for ${dl.reference}: ${dl.deadline}`);
   return {
     role: user.role,
+    permissions: OPS_PERMISSIONS.filter((p) => can(user, p)),
     delegation: {
       supplierApproval: settings["ops.delegate.supplierApproval"] === "true",
       expenseApproval: settings["ops.delegate.expenseApproval"] === "true",
@@ -1646,7 +1733,12 @@ export async function operationsDashboard(user: User) {
       name: string;
       address: string | null;
       active: number;
-    }>("SELECT id, code, name, address, active FROM locations WHERE country = 'LK' ORDER BY name"),
+      contact_name: string | null;
+      opening_hours: string | null;
+      instructions: string | null;
+    }>(
+      "SELECT id, code, name, address, active, contact_name, opening_hours, instructions FROM locations WHERE country = 'LK' ORDER BY name",
+    ),
     approvedArtisans: await db().rows<{ id: string; name: string }>(
       `SELECT o.id, o.name FROM organisations o WHERE ${real} AND o.status = 'approved' ORDER BY o.name`,
     ),
@@ -1662,3 +1754,110 @@ export async function operationsDashboard(user: User) {
 }
 
 export { PROVINCES, EXPENSE_CATEGORIES, DOC_KINDS, REMUNERATION_KINDS };
+
+// ---------------------------------------------------------------- stock lifecycle (read-only view)
+export const LIFECYCLE_STAGES = [
+  ["atArtisan", "At artisan premises (declared, not yet delivered)"],
+  ["awaitingLocalInspection", "Received in Sri Lanka, awaiting inspection"],
+  ["approvedForExport", "Approved for export (Sri Lanka stock)"],
+  ["allocated", "Allocated to a shipment"],
+  ["dispatched", "Dispatched from Sri Lanka"],
+  ["inTransit", "In international transit / customs"],
+  ["ukInspection", "Received in the UK, awaiting inspection"],
+  ["available", "Available UK stock"],
+  ["reserved", "Reserved for customer orders"],
+  ["picked", "Picked and packed"],
+  ["sold", "Sold or dispatched to customers"],
+  ["adjusted", "Returned, damaged, rejected, missing or withdrawn"],
+] as const;
+export type LifecycleRow = {
+  productId: string;
+  title: string;
+  artisanId: string;
+  artisan: string;
+} & Record<(typeof LIFECYCLE_STAGES)[number][0], number>;
+
+/**
+ * Every stage is read from the record that already owns it (submissions, collection lines, import
+ * lines, UK lot balances), so there is no second stock balance to drift. Only UK "available" is sellable.
+ */
+export async function stockLifecycle(artisanId: string | null): Promise<LifecycleRow[]> {
+  const rows = await db().rows<Record<string, string | number | null>>(
+    `SELECT p.id AS productId, t.title, p.artisan_id AS artisanId, o.name AS artisan,
+       GREATEST(0, COALESCE((SELECT s.declared_quantity FROM supplier_product_submissions s WHERE s.product_id = p.id AND s.status = 'approved' ORDER BY s.revision DESC LIMIT 1), 0)
+         - COALESCE((SELECT SUM(gl.quantity) FROM goods_collection_lines gl JOIN variants v ON v.id = gl.variant_id WHERE v.product_id = p.id), 0)
+         - COALESCE((SELECT SUM(il.declared_quantity) FROM import_shipment_lines il JOIN import_shipments i ON i.id = il.import_id JOIN variants v ON v.id = il.variant_id WHERE v.product_id = p.id AND i.origin = 'uk'), 0)) AS atArtisan,
+       COALESCE((SELECT SUM(gl.quantity - gl.damaged_qty) FROM goods_collection_lines gl JOIN variants v ON v.id = gl.variant_id WHERE v.product_id = p.id AND gl.passed_qty IS NULL), 0) AS awaitingLocalInspection,
+       COALESCE((SELECT SUM(gl.passed_qty - gl.shipped_qty) FROM goods_collection_lines gl JOIN variants v ON v.id = gl.variant_id WHERE v.product_id = p.id AND gl.passed_qty IS NOT NULL), 0) AS approvedForExport,
+       COALESCE((SELECT SUM(il.declared_quantity) FROM import_shipment_lines il JOIN import_shipments i ON i.id = il.import_id JOIN variants v ON v.id = il.variant_id WHERE v.product_id = p.id AND i.status = 'draft'), 0) AS allocated,
+       COALESCE((SELECT SUM(il.declared_quantity) FROM import_shipment_lines il JOIN import_shipments i ON i.id = il.import_id JOIN variants v ON v.id = il.variant_id WHERE v.product_id = p.id AND i.status = 'dispatched'), 0) AS dispatched,
+       COALESCE((SELECT SUM(il.declared_quantity) FROM import_shipment_lines il JOIN import_shipments i ON i.id = il.import_id JOIN variants v ON v.id = il.variant_id WHERE v.product_id = p.id AND i.status IN ('in-transit','customs')), 0) AS inTransit,
+       COALESCE(SUM(b.inspection_qty), 0) AS ukInspection, COALESCE(SUM(b.available_qty), 0) AS available,
+       COALESCE(SUM(b.reserved_qty), 0) AS reserved, COALESCE(SUM(b.allocated_qty), 0) AS picked, COALESCE(SUM(b.sold_qty), 0) AS sold,
+       COALESCE(SUM(b.damaged_qty + b.returned_qty + b.missing_qty + b.withdrawn_qty), 0)
+         + COALESCE((SELECT SUM(gl.damaged_qty + COALESCE(gl.failed_qty, 0)) FROM goods_collection_lines gl JOIN variants v ON v.id = gl.variant_id WHERE v.product_id = p.id), 0) AS adjusted
+     FROM products p JOIN product_translations t ON t.product_id = p.id AND t.locale = 'en'
+     JOIN organisations o ON o.id = p.artisan_id
+     LEFT JOIN variants v ON v.product_id = p.id LEFT JOIN inventory_lots l ON l.variant_id = v.id LEFT JOIN lot_balances b ON b.lot_id = l.id
+     WHERE (? IS NULL OR p.artisan_id = ?) AND p.status IN ('approved','published','unpublished')
+     GROUP BY p.id, t.title, p.artisan_id, o.name ORDER BY o.name, t.title LIMIT 500`,
+    [artisanId, artisanId],
+  );
+  return rows.map((r) => {
+    const out: Record<string, string | number> = {
+      productId: String(r["productId"]),
+      title: String(r["title"]),
+      artisanId: String(r["artisanId"]),
+      artisan: String(r["artisan"]),
+    };
+    for (const [k] of LIFECYCLE_STAGES) out[k] = Number(r[k] ?? 0);
+    return out as LifecycleRow;
+  });
+}
+
+export async function lifecycleForStaff(user: User) {
+  if (!canAny(user, ["imports", "warehouse", "finance", "catalogue", ...OPS_PERMISSIONS]))
+    fail("You do not have permission to view this.");
+  return stockLifecycle(null);
+}
+
+/**
+ * An existing email-based artisan adds their NIC so they can later sign in with it. Their supplier
+ * records are untouched (same account and organisation); NIC sign-in starts once operations verify it.
+ */
+export async function addOwnNic(
+  user: User,
+  nicInput: string,
+  dob: string,
+  fullName: string,
+  password: string,
+) {
+  if (user.role !== "supplier") fail("Please sign in with your supplier account.");
+  const name = txt(fullName, "Full name", 180);
+  const { verifyPassword } = await import("../../backend/auth");
+  const [acc] = await db().rows<{ password_hash: string | null }>(
+    "SELECT password_hash FROM accounts WHERE id = ?",
+    [user.id],
+  );
+  await tx((d) => throttle(d, "nic-add:" + user.id, 5));
+  if (!acc?.password_hash || !(await verifyPassword(password, acc.password_hash)))
+    fail("Your current password is not correct.");
+  await tx(async (d) => {
+    const [has] = await d.rows<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM artisan_identities WHERE account_id = ?",
+      [user.id],
+    );
+    if (Number(has?.n))
+      fail("Your account already has an NIC number. Contact House of Serendip to change it.");
+    await attachSelfIdentity(d, user.id, user.organisationId, nicInput, dob, name);
+    await audit(
+      d,
+      user.id,
+      user.organisationId,
+      "artisan.nic-added",
+      "account",
+      user.id,
+      "success",
+    );
+  });
+}

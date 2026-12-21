@@ -7,30 +7,28 @@ import {
   getTeam,
   inviteTeam,
   saveAppSettings,
-  setTeamRole,
+  setStaffAccess,
   setTeamStatus,
 } from "@/server/api";
+import { JOB_TITLES, PERMISSIONS, type Permission } from "@/lib/permissions";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-const ROLES: [string, string][] = [
-  ["sl_head", "Sri Lanka Head of Operations"],
-  ["sl_officer", "Sri Lanka Operations Officer"],
-  ["staff", "UK staff"],
-  ["warehouse", "UK warehouse"],
-  ["finance", "UK finance"],
-];
 
-export function TeamManager() {
+export function TeamManager({ scope = "owner" }: { scope?: "owner" | "head" }) {
   const [team, setTeam] = useState<Awaited<ReturnType<typeof getTeam>>>([]);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [note, setNote] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("sl_officer");
+  const [titles, setTitles] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const titleChoices = Object.entries(JOB_TITLES).filter(
+    ([k, v]) => scope === "owner" || (v.region === "lk" && k !== "sl-head"),
+  );
   const load = async () => {
     try {
       setTeam(await getTeam());
-      setSettings((await getEmailAdmin()).settings);
+      if (scope === "owner") setSettings((await getEmailAdmin()).settings);
     } catch (e) {
       setNote(errText(e));
     }
@@ -62,47 +60,61 @@ export function TeamManager() {
           {note}
         </p>
       )}
-      <section>
+      <section className="rounded-lg border bg-card p-4">
         <h3 className="text-lg font-medium">Invite a team member</h3>
         <p className="text-sm text-muted-foreground">
-          They receive a single-use link (also shown here) to choose their own password and set up
-          an authenticator app. You never see their password.
+          Choose one or more job titles; one person may hold several. They receive a single-use link
+          (also shown here) to set their own password and authenticator app.
         </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Input
-            className="max-w-xs"
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-label="Email"
-          />
-          <select
-            className="rounded-md border bg-background px-2 py-2 text-sm"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            aria-label="Role"
-          >
-            {ROLES.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <Button
-            onClick={async () => {
-              const l = await run(
-                () => inviteTeam({ data: { email, role } }),
-                "Invitation created.",
-              );
-              if (typeof l === "string") setLink(l);
-            }}
-          >
-            Invite
-          </Button>
+        <div className="mt-3 grid gap-3 md:grid-cols-[1fr_2fr]">
+          <div>
+            <label className="text-sm font-medium" htmlFor="invite-email">
+              Email
+            </label>
+            <Input
+              id="invite-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Button
+              className="mt-3"
+              disabled={!email || !titles.length}
+              onClick={async () => {
+                const l = await run(
+                  () => inviteTeam({ data: { email, titles } }),
+                  "Invitation created.",
+                );
+                if (typeof l === "string") {
+                  setLink(l);
+                  setEmail("");
+                  setTitles([]);
+                }
+              }}
+            >
+              Send invitation
+            </Button>
+          </div>
+          <fieldset>
+            <legend className="text-sm font-medium">Job titles</legend>
+            <div className="mt-1 grid gap-1 sm:grid-cols-2">
+              {titleChoices.map(([k, v]) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={titles.includes(k)}
+                    onChange={() =>
+                      setTitles(titles.includes(k) ? titles.filter((x) => x !== k) : [...titles, k])
+                    }
+                  />
+                  {v.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
         {link && (
-          <p className="mt-2 break-all rounded border bg-secondary/40 p-2 text-sm">
+          <p className="mt-3 break-all rounded border bg-secondary/40 p-2 text-sm">
             Invitation link (single use, 72 hours): <span className="font-mono">{link}</span>
           </p>
         )}
@@ -110,112 +122,187 @@ export function TeamManager() {
 
       <section>
         <h3 className="text-lg font-medium">Team</h3>
-        <table className="mt-2 w-full text-sm">
-          <thead>
-            <tr className="text-left">
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Authenticator</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {team.map((m) => (
-              <tr key={m.id} className="border-t">
-                <td className="py-1">{m.email}</td>
-                <td>
-                  {m.role === "owner" ? (
-                    m.roleLabel
-                  ) : (
-                    <select
-                      className="rounded border px-1 py-1"
-                      value={m.role}
-                      onChange={(e) =>
-                        run(
-                          () => setTeamRole({ data: { id: m.id, role: e.target.value } }),
-                          "Role changed; they have been signed out.",
-                        )
-                      }
-                      aria-label={`Role for ${m.email}`}
-                    >
-                      {ROLES.map(([v, l]) => (
-                        <option key={v} value={v}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </td>
-                <td>{m.status}</td>
-                <td>{m.mfa ? "✅" : "not set up"}</td>
-                <td>
-                  {m.role !== "owner" &&
-                    (m.status === "suspended" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          run(
-                            () => setTeamStatus({ data: { id: m.id, action: "reactivate" } }),
-                            "Reactivated.",
-                          )
-                        }
-                      >
-                        Reactivate
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          run(
-                            () => setTeamStatus({ data: { id: m.id, action: "suspend" } }),
-                            "Suspended and signed out.",
-                          )
-                        }
-                      >
-                        Suspend
-                      </Button>
-                    ))}
-                </td>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="py-2">Email</th>
+                <th>Job titles</th>
+                <th>Status</th>
+                <th>Authenticator</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {team.map((m) => (
+                <tr key={m.id} className="border-t align-top">
+                  <td className="py-2">{m.email}</td>
+                  <td>
+                    {m.role === "owner"
+                      ? m.roleLabel
+                      : m.titles.length
+                        ? m.titles.map((t) => JOB_TITLES[t]?.label ?? t).join(", ")
+                        : m.roleLabel}
+                    {m.customised && (
+                      <span className="ml-1 text-xs text-muted-foreground">
+                        (custom permissions)
+                      </span>
+                    )}
+                  </td>
+                  <td>{m.status}</td>
+                  <td>{m.mfa ? "Set up" : "Not set up"}</td>
+                  <td className="whitespace-nowrap">
+                    {m.role !== "owner" && (
+                      <span className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setEditing(editing === m.id ? null : m.id)}
+                        >
+                          Access
+                        </Button>
+                        {m.status === "suspended" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              run(
+                                () => setTeamStatus({ data: { id: m.id, action: "reactivate" } }),
+                                "Reinstated.",
+                              )
+                            }
+                          >
+                            Reinstate
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              run(
+                                () => setTeamStatus({ data: { id: m.id, action: "suspend" } }),
+                                "Suspended and signed out.",
+                              )
+                            }
+                          >
+                            Suspend
+                          </Button>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {editing && (
+          <AccessEditor
+            key={editing}
+            member={team.find((m) => m.id === editing)!}
+            scope={scope}
+            onSave={(t, p) =>
+              run(
+                () => setStaffAccess({ data: { id: editing, titles: t, permissions: p } }),
+                "Access updated.",
+              )
+            }
+          />
+        )}
       </section>
 
-      <section>
-        <h3 className="text-lg font-medium">Delegated responsibilities</h3>
-        <p className="text-sm text-muted-foreground">
-          Off by default. The UK keeps product approval, publication, retail and wholesale pricing,
-          landed-cost approval, settlement payments, security and roles.
-        </p>
-        <label className="mt-2 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={settings["ops.delegate.supplierApproval"] === "true"}
-            onChange={() => toggle("ops.delegate.supplierApproval")}
-          />
-          Head of Operations may approve, reject or ask for more information on supplier
-          applications (identity must be verified first)
-        </label>
-        <label className="mt-2 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={settings["ops.delegate.expenseApproval"] === "true"}
-            onChange={() => toggle("ops.delegate.expenseApproval")}
-          />
-          Head of Operations may approve local operational expenses recorded by someone else
-        </label>
-        <p className="mt-3 text-sm">
-          Full oversight of Sri Lanka operations:{" "}
-          <a href="/operations" className="underline">
-            open the operations dashboard
-          </a>{" "}
-          (you have access as owner).
-        </p>
-      </section>
+      {scope === "owner" && (
+        <section>
+          <h3 className="text-lg font-medium">Delegated approvals</h3>
+          <p className="text-sm text-muted-foreground">
+            Off by default. The UK keeps product approval, publication, retail and wholesale
+            pricing, landed-cost approval, settlement payments, security and roles.
+          </p>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={settings["ops.delegate.supplierApproval"] === "true"}
+              onChange={() => toggle("ops.delegate.supplierApproval")}
+            />
+            Head of Operations may approve, reject or ask for more information on supplier
+            applications (identity must be verified first)
+          </label>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={settings["ops.delegate.expenseApproval"] === "true"}
+              onChange={() => toggle("ops.delegate.expenseApproval")}
+            />
+            Head of Operations may approve local operational expenses recorded by someone else
+          </label>
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Member = Awaited<ReturnType<typeof getTeam>>[number];
+function AccessEditor({
+  member,
+  scope,
+  onSave,
+}: {
+  member: Member;
+  scope: "owner" | "head";
+  onSave: (titles: string[], perms: string[]) => void;
+}) {
+  const [titles, setTitles] = useState<string[]>(member.titles);
+  const [perms, setPerms] = useState<string[]>(member.permissions);
+  const choices = Object.entries(JOB_TITLES).filter(
+    ([k, v]) => scope === "owner" || (v.region === "lk" && k !== "sl-head"),
+  );
+  const permChoices = (Object.keys(PERMISSIONS) as Permission[]).filter(
+    (p) => scope === "owner" || (p.startsWith("ops.") && p !== "ops.manage"),
+  );
+  return (
+    <div className="mt-4 rounded-lg border-2 p-4">
+      <h4 className="font-medium">Access for {member.email}</h4>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <fieldset>
+          <legend className="text-sm font-medium">Job titles (presets)</legend>
+          {choices.map(([k, v]) => (
+            <label key={k} className="mt-1 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={titles.includes(k)}
+                onChange={() => {
+                  const next = titles.includes(k) ? titles.filter((x) => x !== k) : [...titles, k];
+                  setTitles(next);
+                  setPerms([...new Set(next.flatMap((t) => JOB_TITLES[t]?.permissions ?? []))]);
+                }}
+              />
+              {v.label}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend className="text-sm font-medium">Exact permissions</legend>
+          {permChoices.map((p) => (
+            <label key={p} className="mt-1 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={perms.includes(p)}
+                onChange={() =>
+                  setPerms(perms.includes(p) ? perms.filter((x) => x !== p) : [...perms, p])
+                }
+              />
+              {PERMISSIONS[p]}
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Changes apply on the person's next action. If the job titles move them between UK and Sri
+        Lanka roles, they are signed out.
+      </p>
+      <Button className="mt-3" onClick={() => onSave(titles, perms)}>
+        Save access
+      </Button>
     </div>
   );
 }

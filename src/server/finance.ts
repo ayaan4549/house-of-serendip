@@ -1,22 +1,17 @@
 // Finance: profitability, stock valuation, supplier liabilities, monthly settlements, business expenses and
 // reconciliation checks — all calculated from actual database records. Staff with finance access only.
 import { randomUUID } from "node:crypto";
-import { audit, type User } from "./auth";
+import { audit, requirePermission, type User } from "./auth";
 import { CatalogueError } from "./catalogue";
 import { db, tx } from "./db";
 
 const fail = (m: string): never => {
   throw new CatalogueError(m);
 };
-function requireFinance(user: User): User {
-  if (!["owner", "finance"].includes(user.role))
-    fail("Finance information is limited to the owner and finance staff.");
-  return user;
-}
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export async function financeSummary(user: User, from: string, to: string) {
-  requireFinance(user);
+  requirePermission(user, "finance");
   if (!isDate(from) || !isDate(to) || from > to) fail("Choose a valid period.");
   const q = db();
   const range = [`${from} 00:00:00`, `${to} 23:59:59.999999`];
@@ -99,7 +94,7 @@ export async function addBusinessExpense(
   amountMinor: number,
   incurredOn: string,
 ): Promise<void> {
-  requireFinance(user);
+  requirePermission(user, "finance");
   const cat = category.trim(),
     desc = description.trim();
   if (!cat || cat.length > 60) fail("Choose a category.");
@@ -120,7 +115,7 @@ export async function addBusinessExpense(
 }
 
 export async function listExpenses(user: User) {
-  requireFinance(user);
+  requirePermission(user, "finance");
   const rows = await db().rows<{
     id: string;
     category: string;
@@ -145,7 +140,7 @@ export async function createSettlement(
   currency: string,
   month: string,
 ): Promise<string> {
-  requireFinance(user);
+  requirePermission(user, "finance");
   if (!/^\d{4}-\d{2}$/.test(month)) fail("Choose the month.");
   const start = `${month}-01`;
   return tx(async (d) => {
@@ -176,7 +171,7 @@ export async function createSettlement(
 }
 
 export async function approveSettlement(user: User, batchId: string): Promise<void> {
-  requireFinance(user);
+  requirePermission(user, "finance");
   await tx(async (d) => {
     const [b] = await d.rows<{ status: string; prepared_by: string; artisan_id: string }>(
       "SELECT status, prepared_by, artisan_id FROM settlement_batches WHERE id = ? FOR UPDATE",
@@ -253,7 +248,7 @@ export async function recordSettlementPayment(
 }
 
 export async function listSettlements(user: User) {
-  requireFinance(user);
+  requirePermission(user, "finance");
   const rows = await db().rows<{
     id: string;
     name: string;
@@ -281,7 +276,7 @@ export async function listSettlements(user: User) {
 // ---------------- reconciliation ----------------
 /** Integrity checks: every lot's quantities add up, reservations match reserved stock, and nothing is negative. */
 export async function reconcile(user: User) {
-  requireFinance(user);
+  requirePermission(user, "finance");
   const q = db();
   const lotMismatch = await q.rows<{ barcode: string; received: number; accounted: number }>(
     `SELECT l.barcode, l.received_quantity AS received,

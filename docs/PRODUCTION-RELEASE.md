@@ -104,6 +104,12 @@ The check is enforced on the server. Visitors see "opens soon", and existing sta
 - On staging, run one clearly labelled TEST walkthrough: assisted registration without email, NIC sign-in, a recovery, receiving and inspecting goods, adding them to a shipment, dispatch, and UK receiving.
 - In production, the owner invites the Head of Operations and Officer from Super Admin → Team after release. Genuine artisan onboarding waits until the privacy notice includes the identity paragraph (see DEVELOPMENT-STATUS.md).
 
+## 3d. Permissions and workspaces (database update 012)
+
+- Install update 012 on staging after 011. It is additive only; its down file reverses it.
+- Existing staff keep their current access, because role defaults apply until the owner customises them.
+- In production, invite staff with job titles from Super Admin → Team & permissions.
+
 ## 8. Known limitations at launch
 
 - Product videos are not supported (photos only).

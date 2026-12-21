@@ -4,6 +4,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { passwordHash } from "../../backend/auth";
 import { audit, type User } from "./auth";
+import { can, canAny } from "../lib/permissions";
 import { CatalogueError, invalidateCatalogue, sniffImage } from "./catalogue";
 import { db, tx, type Db } from "./db";
 
@@ -31,7 +32,7 @@ export function requireSupplier(user: User | null): User {
   if (!user || user.role !== "supplier") fail("Please sign in with your supplier account.");
   return user!;
 }
-async function notify(
+export async function notify(
   d: Db,
   org: string,
   key: string,
@@ -321,6 +322,9 @@ export type SubmissionInput = {
   quantity: number;
   /** Weight of one piece in grams (optional). */
   weightG?: number;
+  colour?: string;
+  /** Production lead time in days (optional). */
+  leadTimeDays?: number;
 };
 
 /** A supplier proposes a product: it is created as "submitted" and never published without admin approval. */
@@ -387,8 +391,8 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
       ],
     );
     await d.exec(
-      `INSERT INTO supplier_product_submissions (id, artisan_id, product_id, variant_id, revision, proposed_minor, currency, declared_quantity, proposed_details, status)
-                  VALUES (?,?,?,?,1,?,?,?,?, 'submitted')`,
+      `INSERT INTO supplier_product_submissions (id, artisan_id, product_id, variant_id, revision, proposed_minor, currency, declared_quantity, proposed_details, status, submitted_by)
+                  VALUES (?,?,?,?,1,?,?,?,?, 'submitted', ?)`,
       [
         submission,
         user.organisationId,
@@ -397,7 +401,16 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
         input.proposedMinor,
         currency,
         input.quantity,
-        JSON.stringify({ title, materials, dimensions }),
+        JSON.stringify({
+          title,
+          materials,
+          dimensions,
+          colour: text(input.colour ?? "", "Colour", 80, false) || undefined,
+          leadTimeDays:
+            Number.isSafeInteger(input.leadTimeDays) && input.leadTimeDays! > 0 && input.leadTimeDays! <= 365 ? input.leadTimeDays : undefined,
+        }),
+        // The person who pressed submit: the artisan, or the operations employee acting for them.
+        user.id,
       ],
     );
     await audit(
@@ -469,8 +482,8 @@ export async function privateMedia(
   user: User,
   mediaId: string,
 ): Promise<{ mime: string; base64: string }> {
-  const ops = ["sl_head", "sl_officer"].includes(user.role);
-  const staff = ["owner", "staff"].includes(user.role) || ops;
+  const ops = !can(user, "suppliers") && canAny(user, ["ops.artisans", "ops.products", "ops.shipments", "ops.receiving"]);
+  const staff = can(user, "suppliers") || ops;
   const [r] = await db().rows<{ mime_type: string; bytes: Buffer; organisation_id: string; org_kind: string }>(
     "SELECT m.mime_type, b.bytes, m.organisation_id, o.kind AS org_kind FROM media_assets m JOIN media_blobs b ON b.media_id = m.id JOIN organisations o ON o.id = m.organisation_id WHERE m.id = ?",
     [mediaId],
@@ -487,7 +500,7 @@ export async function privateMedia(
 
 export async function sendMessage(user: User, body: string, artisanId?: string): Promise<void> {
   const message = text(body, "Message", 4000);
-  const isStaff = ["owner", "staff"].includes(user.role);
+  const isStaff = can(user, "suppliers");
   const artisan = isStaff
     ? (artisanId ?? fail("Choose a supplier."))
     : requireSupplier(user).organisationId;
@@ -512,7 +525,8 @@ export async function supplierDashboard(user: User) {
   const q = db();
   const [profile] = await q.rows<Record<string, unknown>>(
     `SELECT ap.display_name, ap.legal_name, ap.trading_name, ap.brand_name, ap.district, ap.preferred_language, ap.private_contact, ap.business_registration_ref,
-            ap.story, ap.craft, ap.attribution_consent_at, ap.verification_status, o.status AS org_status
+            ap.story, ap.craft, ap.attribution_consent_at, ap.verification_status, o.status AS org_status, ap.public_ref,
+            (SELECT ai.identity_status FROM artisan_identities ai WHERE ai.organisation_id = ap.organisation_id) AS identity_status
        FROM artisan_profiles ap JOIN organisations o ON o.id = ap.organisation_id WHERE ap.organisation_id = ?`,
     [org],
   );
@@ -557,6 +571,7 @@ export async function supplierDashboard(user: User) {
     sold: string | null;
     reserved: string | null;
     feedback: string | null;
+    photo: string | null;
   }>(
     `SELECT p.id, t.title, p.status, s.proposed_minor, s.currency AS proposed_currency, s.declared_quantity,
             (SELECT spa.unit_minor FROM supplier_price_agreements spa JOIN variants v ON v.id = spa.variant_id
@@ -566,7 +581,8 @@ export async function supplierDashboard(user: User) {
             (SELECT SUM(b.available_qty) FROM inventory_lots l JOIN lot_balances b ON b.lot_id = l.id JOIN variants v ON v.id = l.variant_id WHERE v.product_id = p.id AND l.artisan_id = ?) AS available,
             (SELECT SUM(b.sold_qty) FROM inventory_lots l JOIN lot_balances b ON b.lot_id = l.id JOIN variants v ON v.id = l.variant_id WHERE v.product_id = p.id AND l.artisan_id = ?) AS sold,
             (SELECT SUM(b.reserved_qty) FROM inventory_lots l JOIN lot_balances b ON b.lot_id = l.id JOIN variants v ON v.id = l.variant_id WHERE v.product_id = p.id AND l.artisan_id = ?) AS reserved,
-            (SELECT e.reason FROM product_approval_events e WHERE e.submission_id = s.id AND e.artisan_id = ? ORDER BY e.created_at DESC LIMIT 1) AS feedback
+            (SELECT e.reason FROM product_approval_events e WHERE e.submission_id = s.id AND e.artisan_id = ? ORDER BY e.created_at DESC LIMIT 1) AS feedback,
+            (SELECT pm.media_id FROM product_media pm WHERE pm.product_id = p.id AND pm.artisan_id = p.artisan_id ORDER BY pm.sort_order LIMIT 1) AS photo
        FROM products p JOIN product_translations t ON t.product_id = p.id AND t.locale = 'en'
        LEFT JOIN supplier_product_submissions s ON s.product_id = p.id AND s.artisan_id = p.artisan_id
       WHERE p.artisan_id = ? ORDER BY p.updated_at DESC`,
@@ -631,6 +647,8 @@ export async function supplierDashboard(user: User) {
        FROM supplier_earning_events e WHERE e.artisan_id = ? GROUP BY e.artisan_id, e.currency`,
     [org],
   );
+  const { stockLifecycle } = await import("./srilanka");
+  const lifecycle = await stockLifecycle(org);
   // Goods received from this artisan at a Sri Lanka collection centre (only their own).
   const collected = await db()
     .rows<{ label_code: string; title: string; collected_on: string; quantity: number; damaged_qty: number; passed_qty: number | null; shipped_qty: number }>(
@@ -674,6 +692,7 @@ export async function supplierDashboard(user: User) {
       sold: Number(p.sold ?? 0),
       reserved: Number(p.reserved ?? 0),
       feedback: p.feedback,
+      photo: p.photo ?? null,
     })),
     shipments: shipments.map((s) => ({
       id: s.id,
@@ -708,6 +727,7 @@ export async function supplierDashboard(user: User) {
       createdAt: iso(m.created_at),
     })),
     collections,
+    lifecycle,
     outstanding: outstanding.map((o) => ({ currency: o.currency, amountMinor: Number(o.amount_minor) })),
     collected: collected.map((c) => ({
       label: c.label_code,
@@ -758,7 +778,7 @@ export async function markNotificationsRead(user: User): Promise<void> {
 
 // ---------------- administration ----------------
 function requireAdmin(user: User): User {
-  if (!["owner", "staff"].includes(user.role)) fail("You do not have permission to do that.");
+  if (!can(user, "suppliers")) fail("You do not have permission to do that.");
   return user;
 }
 

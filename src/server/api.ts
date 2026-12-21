@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-start/server";
 import { WEBSITE_COPY } from "@/modules/content/website-copy";
 import { cleanSecret } from "@/lib/staging-gate";
+import type { Permission } from "@/lib/permissions";
 
 type Obj = Record<string, unknown>;
 const obj = (d: unknown): Obj => {
@@ -237,12 +238,11 @@ export const confirmOwner = createServerFn({ method: "POST" })
   );
 
 // ---------------- Admin: website content ----------------
-const EDITORS = ["owner", "staff"] as const;
 
 export const listContent = createServerFn({ method: "GET" }).handler(async () =>
   safely(async () => {
     const { requireRole } = await import("./auth");
-    requireRole(await currentUser(), EDITORS);
+    (await import("./auth")).requirePermission(await currentUser(), "content");
     const { contentEntries } = await import("./content");
     return contentEntries();
   }),
@@ -257,7 +257,7 @@ export const saveContentDraft = createServerFn({ method: "POST" })
     safely(async () => {
       sameOrigin();
       const { requireRole } = await import("./auth");
-      const user = requireRole(await currentUser(), EDITORS);
+      const user = (await import("./auth")).requirePermission(await currentUser(), "content");
       const { saveDraft } = await import("./content");
       await saveDraft(user, data.key, data.value, data.version);
       return true;
@@ -277,7 +277,7 @@ export const publishContent = createServerFn({ method: "POST" })
     safely(async () => {
       sameOrigin();
       const { requireRole } = await import("./auth");
-      const user = requireRole(await currentUser(), EDITORS);
+      const user = (await import("./auth")).requirePermission(await currentUser(), "content");
       const content = await import("./content");
       if (data.unpublish) await content.unpublish(user, data.key, data.version);
       else await content.publish(user, data.key, data.version);
@@ -286,7 +286,6 @@ export const publishContent = createServerFn({ method: "POST" })
   );
 
 // ---------------- Catalogue ----------------
-const CATALOGUE_EDITORS = ["owner", "staff"] as const;
 /** Catalogue messages are written for people, so they may be shown as-is. */
 async function catalogueSafely<T>(work: () => Promise<T>): Promise<T> {
   try {
@@ -297,11 +296,10 @@ async function catalogueSafely<T>(work: () => Promise<T>): Promise<T> {
     return safely(() => Promise.reject(error));
   }
 }
-async function staff(
-  roles: readonly ("owner" | "staff" | "warehouse" | "finance")[] = CATALOGUE_EDITORS,
-) {
-  const { requireRole } = await import("./auth");
-  return requireRole(await currentUser(), roles);
+async function staff(perm: Permission | "owner" = "catalogue") {
+  const { requireRole, requirePermission } = await import("./auth");
+  const u = await currentUser();
+  return perm === "owner" ? requireRole(u, ["owner"]) : requirePermission(u, perm);
 }
 
 export const getPublicCatalogue = createServerFn({ method: "GET" }).handler(async () => {
@@ -346,7 +344,7 @@ export const getAdminCatalogue = createServerFn({ method: "GET" }).handler(async
 export const importShowcaseCatalogue = createServerFn({ method: "POST" }).handler(async () =>
   catalogueSafely(async () => {
     sameOrigin();
-    const user = await staff(["owner"]);
+    const user = await staff("owner");
     const { importShowcase } = await import("./catalogue");
     return importShowcase(user);
   }),
@@ -421,7 +419,7 @@ export const setCataloguePrice = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       sameOrigin();
-      const user = await staff();
+      const user = await staff("pricing");
       const { setPrice } = await import("./catalogue");
       await setPrice(user, data.id, data.channel, data.amountMinor);
       return true;
@@ -493,7 +491,7 @@ export const saveCatalogueCollection = createServerFn({ method: "POST" })
 // ---------------- System: database updates (owner only) ----------------
 export const getDatabaseStatus = createServerFn({ method: "GET" }).handler(async () =>
   safely(async () => {
-    await staff(["owner"]);
+    await staff("owner");
     const { migrationStatus } = await import("./migrations");
     const s = await migrationStatus();
     return { applied: s.applied, pending: s.pending };
@@ -503,7 +501,7 @@ export const getDatabaseStatus = createServerFn({ method: "GET" }).handler(async
 export const installDatabaseUpdates = createServerFn({ method: "POST" }).handler(async () =>
   safely(async () => {
     sameOrigin();
-    const user = await staff(["owner"]);
+    const user = await staff("owner");
     const { runPendingMigrations } = await import("./migrations");
     const applied = await runPendingMigrations();
     const { tx } = await import("./db");
@@ -716,7 +714,7 @@ export const markSupplierNotificationsRead = createServerFn({ method: "POST" }).
 export const getAdminSuppliers = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => {
     const { adminSuppliers } = await import("./suppliers");
-    return adminSuppliers(await staff());
+    return adminSuppliers(await staff("suppliers"));
   }),
 );
 
@@ -725,7 +723,7 @@ export const getAdminSupplier = createServerFn({ method: "GET" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       const { adminSupplierDetail } = await import("./suppliers");
-      return adminSupplierDetail(await staff(), data.id);
+      return adminSupplierDetail(await staff("suppliers"), data.id);
     }),
   );
 
@@ -742,7 +740,7 @@ export const decideSupplierAccount = createServerFn({ method: "POST" })
     catalogueSafely(async () => {
       sameOrigin();
       const { decideSupplier } = await import("./suppliers");
-      await decideSupplier(await staff(), data.id, data.decision, data.reason);
+      await decideSupplier(await staff("suppliers"), data.id, data.decision, data.reason);
       await (await import("./notifications")).supplierDecided(data.id, data.decision, data.reason);
       return true;
     }),
@@ -763,7 +761,7 @@ export const createSupplierAgreement = createServerFn({ method: "POST" })
     catalogueSafely(async () => {
       sameOrigin();
       const { createAgreement } = await import("./suppliers");
-      await createAgreement(await staff(), data.id, data);
+      await createAgreement(await staff("suppliers"), data.id, data);
       return true;
     }),
   );
@@ -782,7 +780,7 @@ export const decideSupplierSubmission = createServerFn({ method: "POST" })
     catalogueSafely(async () => {
       sameOrigin();
       const { decideSubmission } = await import("./suppliers");
-      await decideSubmission(await staff(), data.id, data.decision, data.reason, data.agreedMinor);
+      await decideSubmission(await staff("suppliers"), data.id, data.decision, data.reason, data.agreedMinor);
       await (
         await import("./notifications")
       ).submissionDecided(data.id, data.decision, data.reason);
@@ -844,6 +842,8 @@ export const opsAddLine = createServerFn({ method: "POST" })
       productId: str(o, "productId", 36),
       quantity: int(o, "quantity"),
       weightG: numOr0(o, "weightG"),
+      colour: opt(o, "colour", 80),
+      leadTimeDays: numOr0(o, "leadTimeDays"),
       code: str(o, "code", 20),
     }))(obj(d)),
   )
@@ -1266,9 +1266,16 @@ export const getTeam = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => (await import("./team")).listTeam(await signedIn())),
 );
 export const inviteTeam = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => ((o) => ({ email: str(o, "email", 254), role: str(o, "role", 20) }))(obj(d)))
+  .inputValidator((d: unknown) => ((o) => ({ email: str(o, "email", 254), titles: strList(o, "titles") }))(obj(d)))
   .handler(async ({ data }) =>
-    runAction(data, async (u, d) => (await import("./team")).inviteTeamMember(u, d.email, d.role)),
+    runAction(data, async (u, d) => (await import("./team")).inviteTeamMember(u, d.email, d.titles)),
+  );
+export const setStaffAccess = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), titles: strList(o, "titles"), permissions: strList(o, "permissions") }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./team")).setStaffAccess(u, d.id, d.titles, d.permissions)),
   );
 export const setTeamStatus = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -1425,6 +1432,8 @@ export const opsSubmitProduct = createServerFn({ method: "POST" })
       currency: str(o, "currency", 3),
       quantity: int(o, "quantity"),
       weightG: typeof o["weightG"] === "number" ? int(o, "weightG") : 0,
+      colour: opt(o, "colour", 80),
+      leadTimeDays: typeof o["leadTimeDays"] === "number" ? int(o, "leadTimeDays") : 0,
     };
   })
   .handler(async ({ data }) =>
@@ -1447,6 +1456,17 @@ export const opsAddProductPhoto = createServerFn({ method: "POST" })
       await (await import("./suppliers")).addSubmissionPhoto(sl.actingFor(u, a.orgId, a.business), d.productId, d.base64);
     }),
   );
+export const artisanAddNic = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ nic: str(o, "nic", 20), dob: str(o, "dob", 10), fullName: str(o, "fullName", 180), password: str(o, "password", 256) }))(obj(d)),
+  )
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).addOwnNic(u, d.nic, d.dob, d.fullName, d.password)));
+export const getExecutiveOverview = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./executive")).executiveOverview(await signedIn())),
+);
+export const getStockLifecycle = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await SL()).lifecycleForStaff(await signedIn())),
+);
 export const opsShipments = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => (await SL()).exportShipments(await signedIn())),
 );
@@ -1472,11 +1492,17 @@ export const opsUploadDocument = createServerFn({ method: "POST" })
   );
 export const opsSaveLocation = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    ((o) => ({ code: str(o, "code", 40), name: str(o, "name", 120), address: opt(o, "address", 300), active: o["active"] !== false }))(obj(d)),
+    ((o) => ({
+      code: str(o, "code", 40),
+      name: str(o, "name", 120),
+      address: opt(o, "address", 300),
+      contact: opt(o, "contact", 160),
+      hours: opt(o, "hours", 200),
+      instructions: opt(o, "instructions", 1000),
+      active: o["active"] !== false,
+    }))(obj(d)),
   )
-  .handler(async ({ data }) =>
-    runAction(data, async (u, d) => (await SL()).saveCollectionLocation(u, d.code, d.name, d.address, d.active)),
-  );
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).saveCollectionLocation(u, d)));
 export const opsRecordCollection = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     const o = obj(d);
@@ -1488,8 +1514,16 @@ export const opsRecordCollection = createServerFn({ method: "POST" })
       importId: opt(o, "importId", 36),
       date: str(o, "date", 10),
       note: opt(o, "note", 500),
+      operationId: opt(o, "operationId", 36),
+      documentBase64: opt(o, "documentBase64", 6_000_000),
       lines: lines.map((l) =>
-        ((x) => ({ productId: str(x, "productId", 36), expected: int(x, "expected"), received: int(x, "received"), damaged: int(x, "damaged") }))(obj(l)),
+        ((x) => ({
+          productId: str(x, "productId", 36),
+          expected: int(x, "expected"),
+          received: int(x, "received"),
+          damaged: int(x, "damaged"),
+          bin: opt(x, "bin", 60),
+        }))(obj(l)),
       ),
     };
   })
@@ -1515,6 +1549,9 @@ const scheduleInput = (o: Obj) => ({
   grossWeightG: typeof o["grossWeightG"] === "number" ? (o["grossWeightG"] as number) : 0,
   packingNote: opt(o, "packingNote", 500),
   tracking: opt(o, "tracking", 160),
+  cycle: opt(o, "cycle", 60),
+  locationId: opt(o, "locationId", 36),
+  instructions: opt(o, "instructions", 1000),
 });
 export const opsCreateShipment = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => scheduleInput(obj(d)))

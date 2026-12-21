@@ -199,6 +199,36 @@ Built, typechecked, 157 automated tests passing (13 new). Not yet checked on sta
 
 > *Draft:* "When our Sri Lanka operations team helps an artisan register, we record their name, NIC number, date of birth, contact details and address to confirm their identity and prevent duplicate accounts. The NIC number, date of birth and address are encrypted and are seen in full only by authorised senior staff when necessary; every such access is logged. We check identity documents in person and do not keep copies unless needed. Artisans set their own password; our staff never know it. Artisans may ask to see or correct their information at any time by contacting info@houseofserendip.com."
 
+## Master architecture: permissions, workspaces, stock journey (21 Dec 2026; needs database update 012)
+
+Built; 165 automated tests passing (8 new for permissions and receipt integrity); production build clean.
+
+- **Configurable permissions** (`src/lib/permissions.ts`): 17 permissions and 11 job-title presets. The UK titles are UK Operations Manager, Warehouse, Fulfilment, Finance, Customer Service and Website Content Manager. The Sri Lanka titles are Partner & Head, Operations Officer, Artisan Coordinator, Quality Control and Logistics. One person can hold several titles. The owner can fine-tune the exact permissions for each person.
+  - Every server function checks permissions on the server, not by role names.
+  - The owner always has everything. Settings, the team, settlement payments and partner payments stay owner-only.
+  - The Head of Operations can invite, suspend and adjust local officers only, and can never grant UK permissions or management permissions.
+  - All staff use an authenticator app (MFA). New role `uk_staff` is for people who have only the permissions they were granted.
+- **One workspace design** for Super Admin, Sri Lanka Operations and the artisan portal: a teal sidebar with the SH monogram, collapsible on desktop, a drawer on phones, figure cards, empty states and charts. The storefront header, basket and footer are hidden in these workspaces and on print views. After sign-in, each person goes to their own workspace.
+- **Super Admin**:
+  - Sections are grouped (Executive, Commercial, UK operations, Finance, Website, Administration), and each person sees only what their permissions allow.
+  - **Business overview** shows catalogue, suppliers, UK operations, the Sri Lanka summary, a 6-month sales chart, settlements and partner remuneration.
+  - **Sri Lanka oversight** shows the stock journey and partner remuneration management.
+  - **Team & permissions** handles job titles and exact permissions per person.
+- **Stock journey** (12 stages from the artisan to the customer). Each stage is read from the record that owns it (submission, collection line, import line, UK lot balance), so there is no second stock balance. Only "UK: available" is sellable.
+- **Sri Lanka additions**:
+  - Collection centres have a contact person, opening hours and instructions.
+  - Monthly shipment cycles have a collection centre and instructions. Air cargo is the default.
+  - Freight quotations can be uploaded as documents.
+  - A goods receipt can never be recorded twice (one operation id per form).
+  - Received goods can have a shelf/bin location and an optional photo or document.
+  - Product submissions can record colour and lead time, and they record who submitted them.
+  - "Approved performance incentive" is a new remuneration type, and the partner sees totals for recorded, approved and paid amounts.
+  - The dashboard adds counts for planned shipments and shipments in transit, plus a help page.
+- **Artisan workspace** (`/artisan`) has 11 sections: Overview, Profile, Products (with photos), Stock, Shipments, Sales, Earnings, Settlements, Agreements, Messages and Help.
+  - The overview shows the public reference (HS-XXXXXXXX, never the NIC), verification, agreement status, product counts, stock in Sri Lanka, in transit and in the UK, units sold, outstanding earnings, approved settlements, payments received, a sales chart and recent notices. All of this is in English, Sinhala and Tamil.
+  - Email-based artisans can add their NIC from their profile; NIC sign-in starts after operations verify their identity. NIC sign-in now always requires a verified identity.
+- **New in-app notices**: goods received in Sri Lanka, shipment dispatched, goods arrived in the UK, and password changed. These add to the existing notices for application, product, agreement, settlement, payment and message events.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

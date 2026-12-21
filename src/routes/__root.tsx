@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  useRouterState,
   Outlet,
   Link,
   createRootRouteWithContext,
@@ -138,8 +139,14 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Authenticated workspaces and print views use their own frame, without the storefront header, basket or footer. */
+const WORKSPACE_PATHS =
+  /^\/(admin|operations|operations-grn|operations-statement|artisan|artisan-statement|staff-activate)\/?$/;
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const workspace = WORKSPACE_PATHS.test(pathname);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -147,9 +154,13 @@ function RootComponent() {
       <SiteCopyProvider copy={Route.useLoaderData()?.copy}>
         <CatalogueProvider catalogue={Route.useLoaderData()?.catalogue}>
           <RetailProvider>
-            <SiteShell>
+            {workspace ? (
               <Outlet />
-            </SiteShell>
+            ) : (
+              <SiteShell>
+                <Outlet />
+              </SiteShell>
+            )}
           </RetailProvider>
         </CatalogueProvider>
       </SiteCopyProvider>
