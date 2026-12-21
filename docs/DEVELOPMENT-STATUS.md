@@ -94,11 +94,28 @@ Fixes made during the test:
 
 Test data left on staging: Gnei, product "Custom Coconut Shell Bowls" (TEST photo), shipment gnei-01, order 0d1bbaa3, December statement, and the owner's three sample expenses. Unpublish or archive before any real launch.
 
-## Still to connect
+## Website content management (21 Dec 2026)
 
-- The remaining website content (footer, contact, policies, wholesale information, SEO, banners and images).
-- On staging: install migrations 008 and 009, then run the end-to-end supplier → import → receive → order → dispatch → settlement test.
-- The old "Business modules (being connected)" tab still shows the original demo and will be removed once everything above is verified on staging.
+Super Admin → Website content now has seven sections:
+- **Homepage:** text, buttons and two pictures.
+- **Our story:** text and picture.
+- **Wholesale & partnerships:** wholesale text, picture and trade terms, plus the partnerships text.
+- **Help & contact:** questions and answers, plus email, phone, address and hours.
+- **Footer & company details:** registered name, number and office.
+- **Policies:** delivery, returns, privacy, terms and cookies.
+- **Search engines & link previews:** titles and descriptions for each page, and a sharing picture.
+
+How it behaves:
+- Optional items stay hidden on the website until they are published.
+- Pictures are uploaded straight from the editor.
+- New public pages: `/contact` and `/policies/<name>`. Published policies appear in the footer automatically.
+- With a database attached, `/wholesale` is the real trade page, linking to the trade account application.
+- "Illustrative" wording now appears only beside showcase items.
+- The header basket counts the real basket, and the old demo admin tab has been removed.
+
+## Release
+
+See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.
 
 ## Environment variables (names only — values are entered in Hostinger, never in Git or chat)
 
