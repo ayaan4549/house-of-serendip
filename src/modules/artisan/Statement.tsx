@@ -1,6 +1,6 @@
 // Printable artisan statement: products, stock, Sri Lanka collections, sales, earnings, settlements and
 // balance. The same view for the artisan and for operations staff. No retail prices, costs or margins.
-import { Letterhead } from "@/components/Letterhead";
+import { LetterheadDocument, LetterheadTitle } from "@/components/Letterhead";
 import { statusText, supplierText } from "./supplier-copy";
 import type { getSupplierDashboard } from "@/server/api";
 
@@ -74,15 +74,16 @@ export function StatementView({
   const th = "border-b py-1 pr-3 text-left font-semibold";
   const td = "border-b py-1 pr-3";
   return (
-    <article className="mx-auto max-w-4xl bg-white p-6 text-sm text-black print:p-0">
-      <Letterhead title={t("title")} sriLanka>
-        <button
-          onClick={() => window.print()}
-          className="rounded border px-4 py-2 text-base print:hidden"
-        >
+    <LetterheadDocument
+      docType={t("title")}
+      reference={`Statement · ${new Date().toISOString().slice(0, 10)}`}
+      actions={
+        <button onClick={() => window.print()} className="rounded border px-4 py-2 text-base">
           {t("print")}
         </button>
-      </Letterhead>
+      }
+    >
+      <LetterheadTitle>{t("title")}</LetterheadTitle>
       <p className="text-base">{name}</p>
       <p className="text-xs">
         {t("printed")}: {new Date().toLocaleDateString("en-GB")}
@@ -234,6 +235,6 @@ export function StatementView({
       ) : (
         <p>{t("none")}</p>
       )}
-    </article>
+    </LetterheadDocument>
   );
 }

@@ -19,20 +19,43 @@ export const LAUNCH_REQUIREMENTS = [
   ["companyAddress", "Trading information: registered or business address"],
 ] as const;
 
+type Requirement = (typeof LAUNCH_REQUIREMENTS)[number][0];
+const ALL: readonly Requirement[] = LAUNCH_REQUIREMENTS.map(([k]) => k);
+/** Applying for a trade account collects contact and business details only: it needs the privacy notice and
+ * trading information. Buying (and the trade terms that go with it) still needs every policy. */
+const PRIVACY_AND_TRADING: readonly Requirement[] = [
+  "policyPrivacy",
+  "companyName",
+  "companyAddress",
+];
+
 export const LAUNCH_SERVICES = {
   artisanRegistration: {
     setting: "launch.artisanRegistration",
     label: "Artisan registration (self and assisted)",
+    requires: ALL,
   },
-  customerRegistration: { setting: "launch.customerRegistration", label: "Customer registration" },
+  customerRegistration: {
+    setting: "launch.customerRegistration",
+    label: "Customer registration",
+    requires: ALL,
+  },
   wholesaleApplications: {
     setting: "launch.wholesaleApplications",
     label: "Wholesale (trade) applications",
+    requires: PRIVACY_AND_TRADING,
   },
-  retailOrdering: { setting: "launch.retailOrdering", label: "Retail ordering" },
-  wholesaleOrdering: { setting: "launch.wholesaleOrdering", label: "Wholesale ordering" },
-  onlinePayments: { setting: "launch.onlinePayments", label: "Online payments" },
-} as const satisfies Record<string, { setting: SettingKey; label: string }>;
+  retailOrdering: { setting: "launch.retailOrdering", label: "Retail ordering", requires: ALL },
+  wholesaleOrdering: {
+    setting: "launch.wholesaleOrdering",
+    label: "Wholesale ordering",
+    requires: ALL,
+  },
+  onlinePayments: { setting: "launch.onlinePayments", label: "Online payments", requires: ALL },
+} as const satisfies Record<
+  string,
+  { setting: SettingKey; label: string; requires: readonly Requirement[] }
+>;
 export type LaunchService = keyof typeof LAUNCH_SERVICES;
 
 export async function launchStatus(): Promise<{
@@ -44,24 +67,32 @@ export async function launchStatus(): Promise<{
   services: Record<LaunchService, boolean>;
   /** The owner's switch per service, regardless of policies. */
   switches: Record<LaunchService, boolean>;
+  /** Unpublished requirements per service. */
+  missingFor: Record<LaunchService, string[]>;
 }> {
   const staging = stagingActive();
   const copy = await publishedCopy().catch(() => null);
-  const missing = LAUNCH_REQUIREMENTS.filter(([k]) => !copy || !copy[k]?.trim()).map(
-    ([, label]) => label,
+  const absent = new Set<string>(
+    LAUNCH_REQUIREMENTS.filter(([k]) => !copy || !copy[k]?.trim()).map(([k]) => k),
   );
+  const missing = LAUNCH_REQUIREMENTS.filter(([k]) => absent.has(k)).map(([, label]) => label);
   const settings = await getSettings();
   const open = staging || missing.length === 0;
   const switches = {} as Record<LaunchService, boolean>;
   const services = {} as Record<LaunchService, boolean>;
+  const missingFor = {} as Record<LaunchService, string[]>;
   for (const [k, v] of Object.entries(LAUNCH_SERVICES) as [
     LaunchService,
     (typeof LAUNCH_SERVICES)[LaunchService],
   ][]) {
     switches[k] = settings[v.setting] === "true";
-    services[k] = k === "onlinePayments" ? false : staging || (open && switches[k]);
+    missingFor[k] = LAUNCH_REQUIREMENTS.filter(
+      ([r]) => (v.requires as readonly string[]).includes(r) && absent.has(r),
+    ).map(([, label]) => label);
+    const ready = staging || missingFor[k].length === 0;
+    services[k] = k === "onlinePayments" ? false : ready && switches[k];
   }
-  return { open, missing, staging, services, switches };
+  return { open, missing, staging, services, switches, missingFor };
 }
 
 export async function requireService(service: LaunchService): Promise<void> {
@@ -69,7 +100,7 @@ export async function requireService(service: LaunchService): Promise<void> {
   if (s.services[service]) return;
   const what = LAUNCH_SERVICES[service].label.toLowerCase();
   throw new Error(
-    s.open
+    s.staging || s.missingFor[service].length === 0
       ? `Please check back soon: ${what} is not open yet.`
       : `Please check back soon: ${what} opens once our policies and trading information are published.`,
   );

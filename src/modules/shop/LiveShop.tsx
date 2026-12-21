@@ -255,6 +255,11 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
   const customerOpen = useLaunchOpen("customerRegistration");
   const tradeOpen = useLaunchOpen("wholesaleApplications");
+  // /account?apply=trade (from the Wholesale page) opens the trade application directly.
+  useEffect(() => {
+    if (tradeOpen && new URLSearchParams(window.location.search).get("apply") === "trade")
+      setMode("wholesale");
+  }, [tradeOpen]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);

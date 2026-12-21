@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Letterhead } from "@/components/Letterhead";
+import { LetterheadDocument, LetterheadTitle } from "@/components/Letterhead";
 import {
   checkPayout,
   getRemittances,
@@ -538,17 +538,22 @@ function ItemRow({
 function RemittanceStatement({ r, onClose }: { r: Rem; onClose: () => void }) {
   const td = "border-b py-1 pr-3";
   return (
-    <article className="mx-auto max-w-4xl bg-white p-6 text-sm text-black">
-      <Letterhead title={`Remittance statement · ${r.reference}`} sriLanka>
-        <span className="flex gap-2 print:hidden">
+    <LetterheadDocument
+      docType="Partner remittance statement"
+      reference={r.reference}
+      status={r.status === "draft" ? "Draft" : undefined}
+      actions={
+        <>
           <Button size="sm" onClick={() => window.print()}>
             Print
           </Button>
           <Button size="sm" variant="outline" onClick={onClose}>
             Back
           </Button>
-        </span>
-      </Letterhead>
+        </>
+      }
+    >
+      <LetterheadTitle>Remittance statement · {r.reference}</LetterheadTitle>
       <p>
         Period {r.month} · {STATUS[r.status] ?? r.status}
         {r.bankReference ? ` · sent ${r.sentOn}, bank reference ${r.bankReference}` : ""}
@@ -580,6 +585,6 @@ function RemittanceStatement({ r, onClose }: { r: Rem; onClose: () => void }) {
         <p className="border-t pt-1">For House of Serendip</p>
         <p className="border-t pt-1">For the Sri Lankan operations partner</p>
       </div>
-    </article>
+    </LetterheadDocument>
   );
 }

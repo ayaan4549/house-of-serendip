@@ -27,12 +27,12 @@ function LiveWholesale() {
               {copy.wholesaleTitle}
             </h1>
             <p className="max-w-lg text-lg opacity-90">{copy.wholesaleIntro}</p>
-            <Link
-              to="/account"
+            <a
+              href="/account?apply=trade"
               className="inline-flex rounded-md bg-background px-6 py-3 font-semibold text-foreground"
             >
               Apply for a trade account
-            </Link>
+            </a>
           </div>
           {copy.wholesaleImage && (
             <img

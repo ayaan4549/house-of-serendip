@@ -61,8 +61,9 @@ export function LaunchControls() {
       </div>
       <p className="text-sm font-medium">2. Your switch for each service</p>
       <p className="text-xs text-muted-foreground">
-        A service opens only when the policies are published and its switch is on. Publishing
-        policies never opens anything by itself.
+        A service opens only when the information it needs is published and its switch is on. Trade
+        applications need the privacy notice and trading information; everything else needs all five
+        policies. Publishing never opens anything by itself.
       </p>
       <ul className="divide-y">
         {LABELS.map(([key, label, help]) => (
@@ -70,6 +71,11 @@ export function LaunchControls() {
             <span>
               <span className="block text-sm font-medium">{label}</span>
               <span className="block text-xs text-muted-foreground">{help}</span>
+              {!s.staging && s.missingFor[key].length > 0 && key !== "onlinePayments" && (
+                <span className="block text-xs text-muted-foreground">
+                  Needs: {s.missingFor[key].join(", ")}
+                </span>
+              )}
             </span>
             <span className="flex items-center gap-2 text-sm">
               <span className={s.services[key] ? "text-primary" : "text-muted-foreground"}>

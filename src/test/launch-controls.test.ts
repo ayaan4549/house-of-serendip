@@ -58,4 +58,16 @@ describe("online payments setting", () => {
     expect(() => actual.cleanSetting("launch.onlinePayments", "true")).toThrow(/separate approval/);
     expect(actual.cleanSetting("launch.retailOrdering", "true")).toBe("true");
   });
+  it("opens trade applications with the privacy notice and trading information alone", async () => {
+    const { launchStatus, requireService } = await import("@/server/launch");
+    copy = { policyPrivacy: "x", companyName: "House of Serendip", companyAddress: "Glasgow" };
+    settings = { "launch.wholesaleApplications": "true", "launch.customerRegistration": "true" };
+    const s = await launchStatus();
+    expect(s.services.wholesaleApplications).toBe(true);
+    expect(s.services.customerRegistration).toBe(false);
+    expect(s.services.wholesaleOrdering).toBe(false);
+    await expect(requireService("wholesaleApplications")).resolves.toBeUndefined();
+    settings = {};
+    await expect(requireService("wholesaleApplications")).rejects.toThrow(/not open yet/);
+  });
 });

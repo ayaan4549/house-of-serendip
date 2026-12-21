@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { opsGoodsReceivedNote } from "@/server/api";
-import { Letterhead } from "@/components/Letterhead";
+import { LetterheadDocument, LetterheadTitle } from "@/components/Letterhead";
 
 export const Route = createFileRoute("/operations-grn")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -30,15 +30,18 @@ function Page() {
   if (!n) return <p className="p-8">…</p>;
   const td = "border-b py-1 pr-3";
   return (
-    <article className="mx-auto max-w-3xl bg-white p-6 text-sm text-black">
-      <Letterhead
-        title="Goods received note · භාණ්ඩ ලැබීම් සටහන · பொருள் பெறுதல் குறிப்பு"
-        sriLanka
-      >
-        <button onClick={() => window.print()} className="h-10 rounded border px-4 print:hidden">
+    <LetterheadDocument
+      docType="Goods received note"
+      reference={n.reference}
+      actions={
+        <button onClick={() => window.print()} className="h-10 rounded border px-4">
           Print
         </button>
-      </Letterhead>
+      }
+    >
+      <LetterheadTitle>
+        Goods received note · භාණ්ඩ ලැබීම් සටහන · பொருள் பெறுதல் குறிப்பு
+      </LetterheadTitle>
       <p>
         {n.reference} · {n.collected_on} · {n.location}
       </p>
@@ -91,6 +94,6 @@ function Page() {
           </div>
         ))}
       </div>
-    </article>
+    </LetterheadDocument>
   );
 }
