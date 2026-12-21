@@ -250,7 +250,7 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
   - Sinhala and Tamil artisan summaries are pending native-speaker review.
   - None is published.
 
-## Partner settlement, delivery and documents (21 Dec 2026; staging; needs database update 013)
+## Partner settlement, delivery and documents (21 Dec 2026; production release)
 
 - **Sri Lankan operations partner:** Lakshan Expo Ceylon International (Pvt) Ltd, PV00344273, Mount Lavinia.
   - Agreement: draft pending review and signature.
@@ -277,12 +277,14 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
   - Uploading a Sri Lankan official document requires confirming the approved letterhead.
   - Only the Super Admin stores the partner agreement.
   - The agreement can be marked signed only against a stored signed copy.
-- **Letterhead:** one shared letterhead (`src/components/Letterhead.tsx`, details in `src/lib/business.ts`) on the goods received note, the artisan statement and the remittance statement. Sri Lankan documents carry the partner's details. No company number is shown until incorporation.
+- **Letterhead:** the approved corporate letterhead from the partner agreement, artisan agreement and operations checklist (`src/components/Letterhead.tsx`; logo and fonts in `public/letterhead/`, taken from the approved PDF).
+  - It appears on the goods received note, the artisan statement and the remittance statement.
+  - The header and the UK / Sri Lanka partner footer repeat on every printed page.
+  - Do not restyle it.
 - **Tests:** 183 pass, including 14 new ones for delivery, the trade minimum, remittances, payouts, documents and the partner agreement. The build passes.
-- **Before production:**
-  - install database update 013 and run the staging checks;
-  - get the owner's approval to deploy;
-  - enter the delivery bands and each product's packed weight and size.
+- **Trade applications:** these now open independently. They need only the privacy notice and trading information plus their own switch. Trade ordering and every other service still need all five policies. The "Apply for a trade account" button opens the application form directly.
+- **Migration 013 check:** applied to a scratch MariaDB 10.11 after 001–012, with sample settlements and partner fees. Every existing value was unchanged. The update is additive: new tables, one status value added, the partner row inserted, nothing dropped or deleted.
+- **Owner to do before ordering opens:** enter the delivery bands and each product's packed weight and size.
 - **Still pending:**
   - incorporation;
   - ICO fee assessment and registration;
