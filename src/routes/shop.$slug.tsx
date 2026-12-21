@@ -6,6 +6,7 @@ import { ShowcaseBadge, Notice } from "@/components/site/bits";
 import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { offer } from "@/modules/commerce/retail";
 import { ProductActions } from "@/modules/commerce/RetailViews";
+import { LiveProductActions } from "@/modules/shop/LiveShop";
 import { ProductCard } from "@/components/site/product-card";
 import { DELIVERY_TARGET } from "@/data/products";
 import { useCatalogue, useCategoryName, findMaker } from "@/modules/catalogue/catalogue-context";
@@ -149,7 +150,11 @@ function ProductDetail({ product }: { product: Product }) {
           taken.
         </Notice>
 
-        <ProductActions product={product} />
+        {catalogue.source === "database" && product.mode === "verified" ? (
+          <LiveProductActions product={product} />
+        ) : (
+          <ProductActions product={product} />
+        )}
         <h2 className="mt-8 text-2xl">Product details</h2>
         <p className="mt-2 text-muted-foreground">
           {product.dimensions

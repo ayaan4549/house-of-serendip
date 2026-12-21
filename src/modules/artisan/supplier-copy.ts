@@ -191,6 +191,8 @@ const NOTES: Record<string, [string, string, string]> = {
     "ඔබගේ නිෂ්පාදනයකට වෙනස්කම් ඉල්ලා ඇත.",
     "உங்கள் தயாரிப்புகளில் ஒன்றுக்கு மாற்றங்கள் கோரப்பட்டுள்ளன.",
   ],
+  "settlement.approved": ["A settlement statement has been approved.", "පියවීම් ප්‍රකාශයක් අනුමත කර ඇත.", "ஒரு தீர்வு அறிக்கை அங்கீகரிக்கப்பட்டது."],
+  "settlement.paid": ["A settlement payment has been recorded.", "පියවීම් ගෙවීමක් සටහන් කර ඇත.", "ஒரு தீர்வுப் பணம் பதிவு செய்யப்பட்டது."],
   "message.new": [
     "You have a new message.",
     "ඔබට නව පණිවිඩයක් ඇත.",

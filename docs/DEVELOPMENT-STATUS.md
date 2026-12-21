@@ -40,13 +40,42 @@ Tests: 117/117 app tests, 29/29 backend tests, type check and production build p
 - Approved products then get their selling price and are published under Products & collections. Only staff can approve suppliers, products and prices.
 - Suspended suppliers' products disappear from the shop. A genuine supplier's brand appears on product pages only with their recorded consent.
 - Isolation: every supplier query is limited to the signed-in supplier's own organisation; the supplier dashboard never reads selling prices, landed costs, expenses, margins, orders or customer records. Covered by `src/test/supplier-isolation.test.ts`.
-- Needs migration 008 (Super Admin → System → Install database updates).
+- Needs migrations 008 and 009 (Super Admin → System → Install database updates).
 
-## Not yet connected (still sample data)
+## Imports, landed costs and warehouse (built 21 Dec 2026; needs migration 009 on staging)
 
-Imports, landed costing, pricing, warehouse, customers, orders, wholesale, finance and settlements, supplier portal, customer accounts and basket. These modules appear under “Business modules (being connected)” and save nothing.
+- Super Admin → **Imports & stock**. Shipments can be individual or consolidated, with several suppliers per shipment. Lines can only use supplier-approved products at their agreed supplier price.
+- Exchange rates are kept as dated history (GBP per unit). Each cost uses the latest rate on or before the shipment date.
+- Costs go into versioned estimate and actual records: freight, insurance, duty, import VAT, clearance, UK transport, handling, packaging and receiving. Each is shared across lines by quantity, weight or value (largest-remainder rounding, so pennies always add up). Recoverable VAT is excluded from landed cost. Approving a version locks it.
+- The landed-cost table shows supplier cost, shared expenses and landed cost per unit, with a markup → price → margin calculator (markup = profit ÷ cost; margin = profit ÷ price).
+- Receiving needs approved costs. It records received, damaged and missing quantities, blocks over-receiving, and creates one stock lot per line. Each lot has a barcode, an owner (consigned to supplier, or bought by House of Serendip), its unit cost and a discrepancy record.
+- QC pass makes stock available. Fail, damaged, missing, withdrawn, found and stock-count actions all write movement records with a reason.
+- Confidential: none of this is visible to suppliers or customers (server-checked, staff roles only).
 
-Next in order: stock, imports and landed costs → orders, customers and wholesale → finance and settlements. Payments stay disabled.
+## Customers, orders and wholesale (built 21 Dec 2026; needs migration 009)
+
+- With a database attached, `/basket`, `/checkout` and `/account` become real. Without one they stay the demo.
+- Retail customers register instantly. Trade customers apply and see wholesale prices only after approval (Super Admin → Orders & trade).
+- The basket is kept on the device. Prices, stock and wholesale minimums are always re-checked on the server.
+- Placing an order reserves actual stock, oldest first (FIFO), with row locks so two buyers cannot take the same item. The shop's "N in stock" updates automatically.
+- **No online payment.** Orders are placed as "awaiting payment". Only the owner can mark an order paid ("payment received outside the platform").
+- Order flow: paid → picking → packed → dispatched (with tracking) → delivered. Cancelling releases the stock.
+- Dispatch turns reservations into sales, records the commercial snapshot, and creates supplier earnings for consigned stock.
+- Returns either restock the item or mark it damaged, and reverse the supplier earning.
+- Customers see their own order history, status, tracking and addresses.
+
+## Finance and settlements (built 21 Dec 2026; owner and finance roles only)
+
+- Super Admin → **Finance**, with a date range. It shows revenue after returns, cost of goods sold, gross profit and margin, business expenses, net profit, units sold, the value of owned stock at cost, and consigned units held. Every figure is read from actual records, never estimated.
+- Supplier liabilities come from the earnings ledger. Monthly statements are prepared per supplier and currency, and can never include the same entry twice. They are approved (four-eyes is recorded when one person both prepares and approves), and the payment is recorded with a bank reference. No money is moved by the system.
+- Suppliers see their own statements and notifications only.
+- A reconciliation panel checks that lot quantities add up, reservations match, nothing is negative and dispatched orders are fully allocated.
+
+## Still to connect
+
+- The remaining website content (footer, contact, policies, wholesale information, SEO, banners and images).
+- On staging: install migrations 008 and 009, then run the end-to-end supplier → import → receive → order → dispatch → settlement test.
+- The old "Business modules (being connected)" tab still shows the original demo and will be removed once everything above is verified on staging.
 
 ## Environment variables (names only — values are entered in Hostinger, never in Git or chat)
 

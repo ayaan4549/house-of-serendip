@@ -36,6 +36,15 @@ async function safely<T>(work: () => Promise<T>): Promise<T> {
     const { AuthError } = await import("./auth");
     if (error instanceof AuthError) throw new Error(error.message);
     const message = error instanceof Error ? error.message : "";
+    if (
+      (error as { code?: string })?.code === "ER_NO_SUCH_TABLE" ||
+      (error as { code?: string })?.code === "ER_BAD_FIELD_ERROR"
+    ) {
+      console.error("[hos] database update needed:", message);
+      throw new Error(
+        "This feature needs a database update. The owner can install it in Super Admin → System.",
+      );
+    }
     const friendly =
       /^(Someone else|There is no draft|Text |Unknown content|Invalid request|Enter a valid|Use a password|An owner|That code|Refusing to migrate|Migration )/.test(
         message,
@@ -725,4 +734,359 @@ export const decideSupplierSubmission = createServerFn({ method: "POST" })
       await decideSubmission(await staff(), data.id, data.decision, data.reason, data.agreedMinor);
       return true;
     }),
+  );
+
+// ---------------- Operations, orders and finance ----------------
+/** Small helper: a POST server function that runs `work` for the signed-in user. */
+async function runAction<I>(
+  data: I,
+  work: (user: Awaited<ReturnType<typeof signedIn>>, data: I) => Promise<unknown>,
+) {
+  return catalogueSafely(async () => {
+    sameOrigin();
+    const r = await work(await signedIn(), data);
+    return typeof r === "string" ? r : true;
+  });
+}
+const numOr0 = (o: Obj, k: string) => (o[k] === undefined ? 0 : int(o, k));
+
+export const getOperations = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./operations")).operationsOverview(await signedIn())),
+);
+export const getImportDetail = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () =>
+      (await import("./operations")).importDetail(await signedIn(), data.id),
+    ),
+  );
+export const opsAddFx = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      currency: str(o, "currency", 3),
+      rate: str(o, "rate", 30),
+      date: str(o, "date", 10),
+      note: str(o, "note", 180),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).addFxRate(u, d.currency, d.rate, d.date, d.note),
+    ),
+  );
+export const opsCreateImport = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ reference: str(o, "reference", 100), tracking: str(o, "tracking", 160) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).createImport(u, d.reference, d.tracking),
+    ),
+  );
+export const opsAddLine = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      importId: str(o, "importId", 36),
+      productId: str(o, "productId", 36),
+      quantity: int(o, "quantity"),
+      weightG: numOr0(o, "weightG"),
+      code: str(o, "code", 20),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).addImportLine(
+        u,
+        d.importId,
+        d.productId,
+        d.quantity,
+        d.weightG,
+        d.code,
+      ),
+    ),
+  );
+export const opsSetImportStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ importId: str(o, "importId", 36), status: str(o, "status", 20) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).setImportStatus(u, d.importId, d.status),
+    ),
+  );
+export const opsCreateCostVersion = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ importId: str(o, "importId", 36), kind: str(o, "kind", 12) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).createCostVersion(u, d.importId, d.kind),
+    ),
+  );
+export const opsAddExpense = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      importId: str(o, "importId", 36),
+      versionId: str(o, "versionId", 36),
+      kind: str(o, "kind", 30),
+      currency: str(o, "currency", 3),
+      amountMinor: int(o, "amountMinor"),
+      recoverableMinor: numOr0(o, "recoverableMinor"),
+      method: str(o, "method", 12),
+      evidenceRef: str(o, "evidenceRef", 180),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).addExpense(u, d.importId, d.versionId, d),
+    ),
+  );
+export const opsApproveCosts = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ versionId: str(o, "versionId", 36) }))(obj(d)))
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).approveCostVersion(u, d.versionId),
+    ),
+  );
+export const opsReceive = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => {
+      const lines = o["lines"];
+      if (!Array.isArray(lines) || lines.length > 200) throw new Error("Invalid request");
+      return {
+        importId: str(o, "importId", 36),
+        reference: str(o, "reference", 100),
+        lines: lines.map((x) => {
+          const l = obj(x);
+          return {
+            lineId: str(l, "lineId", 36),
+            received: numOr0(l, "received"),
+            damaged: numOr0(l, "damaged"),
+            missing: numOr0(l, "missing"),
+          };
+        }),
+      };
+    })(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).receiveGoods(u, d.importId, d.reference, d.lines),
+    ),
+  );
+export const opsInspect = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      lotId: str(o, "lotId", 36),
+      passed: numOr0(o, "passed"),
+      failed: numOr0(o, "failed"),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).inspectLot(u, d.lotId, d.passed, d.failed),
+    ),
+  );
+export const opsAdjust = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      lotId: str(o, "lotId", 36),
+      kind: str(o, "kind", 12),
+      quantity: int(o, "quantity"),
+      reason: str(o, "reason", 300),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).adjustStock(u, d.lotId, d.kind, d.quantity, d.reason),
+    ),
+  );
+export const opsCount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ lotId: str(o, "lotId", 36), counted: numOr0(o, "counted") }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./operations")).countStock(u, d.lotId, d.counted),
+    ),
+  );
+
+const basketLines = (o: Obj) => {
+  const v = o["lines"];
+  if (!Array.isArray(v) || v.length > 50) throw new Error("Invalid request");
+  return v.map((x) => {
+    const l = obj(x);
+    return { slug: str(l, "slug", 160), quantity: int(l, "quantity") };
+  });
+};
+export const registerCustomerAccount = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    const kind = str(o, "kind", 10);
+    if (kind !== "retail" && kind !== "wholesale") throw new Error("Invalid request");
+    return {
+      kind: kind as "retail" | "wholesale",
+      email: str(o, "email", 254),
+      password: str(o, "password", 256),
+      name: str(o, "name", 200),
+      business: str(o, "business", 200),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      await (
+        await import("./orders")
+      ).registerCustomer(data.kind, data.email, data.password, data.name, data.business);
+      const { login, SESSION_COOKIE } = await import("./auth");
+      const { token } = await login(
+        data.email,
+        data.password,
+        "",
+        getRequestIP({ xForwardedFor: true }) ?? "unknown",
+      );
+      setCookie(SESSION_COOKIE, token, {
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "strict",
+        maxAge: 8 * 60 * 60,
+      });
+      return true;
+    }),
+  );
+export const quoteMyBasket = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ lines: basketLines(obj(d)) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () =>
+      (await import("./orders")).quoteBasket(await currentUser(), data.lines),
+    ),
+  );
+export const saveMyAddress = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      name: str(o, "name", 130),
+      line1: str(o, "line1", 170),
+      line2: str(o, "line2", 170),
+      city: str(o, "city", 110),
+      postcode: str(o, "postcode", 12),
+      phone: str(o, "phone", 40),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./orders")).saveAddress(u, d)),
+  );
+export const placeMyOrder = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ lines: basketLines(o), addressId: str(o, "addressId", 36) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./orders")).placeOrder(u, d.lines, d.addressId)),
+  );
+export const getMyAccount = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./orders")).myAccount(await signedIn())),
+);
+export const getAdminOrders = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./orders")).adminOrders(await signedIn())),
+);
+export const setAdminOrderStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      id: str(o, "id", 36),
+      status: str(o, "status", 20),
+      tracking: str(o, "tracking", 180),
+      note: str(o, "note", 400),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./orders")).setOrderStatus(u, d.id, d.status, d.tracking, d.note),
+    ),
+  );
+export const recordAdminReturn = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      id: str(o, "id", 36),
+      slug: str(o, "slug", 160),
+      quantity: int(o, "quantity"),
+      restock: o["restock"] === true,
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./orders")).recordReturn(u, d.id, d.slug, d.quantity, d.restock),
+    ),
+  );
+export const decideTrade = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), approve: o["approve"] === true }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./orders")).decideTradeAccount(u, d.id, d.approve),
+    ),
+  );
+
+export const getFinance = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return { from: str(o, "from", 10), to: str(o, "to", 10) };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      const f = await import("./finance");
+      const u = await signedIn();
+      return {
+        summary: await f.financeSummary(u, data.from, data.to),
+        settlements: await f.listSettlements(u),
+        expenses: await f.listExpenses(u),
+        reconciliation: await f.reconcile(u),
+      };
+    }),
+  );
+export const financeAddExpense = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      category: str(o, "category", 60),
+      description: str(o, "description", 500),
+      amountMinor: int(o, "amountMinor"),
+      date: str(o, "date", 10),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./finance")).addBusinessExpense(
+        u,
+        d.category,
+        d.description,
+        d.amountMinor,
+        d.date,
+      ),
+    ),
+  );
+export const financeCreateSettlement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      artisanId: str(o, "artisanId", 36),
+      currency: str(o, "currency", 3),
+      month: str(o, "month", 7),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./finance")).createSettlement(u, d.artisanId, d.currency, d.month),
+    ),
+  );
+export const financeApproveSettlement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36) }))(obj(d)))
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./finance")).approveSettlement(u, d.id)),
+  );
+export const financeRecordPayment = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), reference: str(o, "reference", 180) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) =>
+      (await import("./finance")).recordSettlementPayment(u, d.id, d.reference),
+    ),
   );
