@@ -174,6 +174,31 @@ How the rules are enforced:
 
 Added in this change: shop and collection filters for **artisan** (consented brands only), **price** (under £20, £20 to £40, over £40) and **in stock only**, alongside collection, material, search and sorting.
 
+## Sri Lanka operations and assisted artisan onboarding (21 Dec 2026; needs database update 011)
+
+Built, typechecked, 157 automated tests passing (13 new). Not yet checked on staging.
+
+- **Dashboard** `/operations` for two new roles: Sri Lanka Head of Operations and Sri Lanka Operations Officer. Both need an authenticator app (MFA). Available in English, Sinhala and Tamil. The UK owner can also open it for full oversight.
+- **Team** (Super Admin → Team & Sri Lanka): the owner invites, suspends and reactivates staff, and changes their roles. Invitations are single-use 72-hour links: the person sets their own password and authenticator. Two delegation switches are off by default: supplier approval and local expense approval by the Head of Operations.
+- **Audit log** (Super Admin → Audit log) covers sign-ins, team changes, identity reveals, private file views, Sri Lanka operations and partner payments.
+- **Assisted registration** works without email. NIC (old or new format) and date of birth are cross-checked, NIC is normalised, and duplicates are refused across both formats.
+- **Identity protection**: NIC, date of birth and address are encrypted (AES-256-GCM). Sign-in uses a keyed lookup (HMAC-SHA256), so the number is never stored in plain text. Ordinary screens show only the last three digits. Only the Head or the owner can reveal an NIC, and every reveal is audited. The NIC is never used as an ID, in URLs, notifications or statements.
+- **Verification**, then informed consent, then a **single-use 48-hour activation code**. The artisan chooses their own password and gets 8 printable recovery codes. Passwords containing the NIC or date of birth are refused. Staff never see passwords.
+- **Artisan sign-in** with "Email or NIC number" plus password. Customer and admin email sign-in is unchanged.
+- **Recovery**: NIC + date of birth only starts it, with a generic answer. It completes in one of three ways: an email link (if a verified email exists), a printed recovery code, or assisted verification by a staff member plus approval by a *different* person (Head or owner). That approval gives a 24-hour single-use code. Every route signs out old sessions and is rate-limited.
+- **Supplier applications, agreements and products on behalf of artisans**: weight, materials, dimensions, quantity, proposed price and photos. The UK still approves, prices and publishes. Supplier approval is refused until identity is verified.
+- **Collection centres**: receive goods per artisan (expected, received, damaged, missing), inspect (passed/failed), print a goods received note in three languages, and print labels. Sri Lanka stock is kept separately and never appears as UK shop stock.
+- **Monthly shipments** use the existing import module, with no second system. They record collection deadline, air or sea, planned dispatch, ETA, forwarder, cartons, weight, packing details, tracking and export documents (PDF/JPEG/PNG, private). Artisans are notified in-app and by email. Sri Lanka staff can dispatch; only the UK can mark a shipment arrived or received.
+- **Local expenses** in LKR or GBP, converted at the rate in force on the date, with an optional receipt. A different person must approve each one. Approved expenses post once: to the shipment's landed costs if linked, otherwise to business expenses.
+- **Partner remuneration** (owner only, Head can view): management fees, coordination fees and reimbursements are recorded, approved and marked paid with a bank reference. Nothing is calculated or paid automatically.
+- **Artisan portal**: outstanding balance (earnings at agreed price minus recorded payments), goods received in Sri Lanka, and a printable statement in three languages (also printable by staff, audited). No retail prices, margins or other suppliers' data.
+
+**Not built (proposal):** product videos. Storing video in the database would be too heavy for Hostinger. If needed later, short clips could go on an unlisted YouTube channel and be linked to the product (no cost).
+
+**Owner action before genuine Sri Lanka onboarding:** add to the privacy notice a paragraph like the draft below. Have it reviewed, with Sinhala and Tamil versions checked by native speakers.
+
+> *Draft:* "When our Sri Lanka operations team helps an artisan register, we record their name, NIC number, date of birth, contact details and address to confirm their identity and prevent duplicate accounts. The NIC number, date of birth and address are encrypted and are seen in full only by authorised senior staff when necessary; every such access is logged. We check identity documents in person and do not keep copies unless needed. Artisans set their own password; our staff never know it. Artisans may ask to see or correct their information at any time by contacting info@houseofserendip.com."
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

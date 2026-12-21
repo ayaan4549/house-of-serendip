@@ -1,13 +1,36 @@
 // Database-backed authentication: scrypt passwords, hashed session tokens, TOTP MFA for
 // staff roles, per-account and per-source throttling, and audited sign-in events.
 import { cleanSecret } from "../lib/staging-gate";
-import { createHash, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
+import { parseNic } from "../lib/nic";
 import { decryptMfa, encryptMfa, passwordHash, totp, verifyPassword } from "../../backend/auth";
 import { db, tx, type Db } from "./db";
 
 export type Role =
-  "owner" | "staff" | "warehouse" | "finance" | "supplier" | "retail" | "wholesale";
+  | "owner"
+  | "staff"
+  | "warehouse"
+  | "finance"
+  | "supplier"
+  | "retail"
+  | "wholesale"
+  | "sl_head"
+  | "sl_officer";
+/** UK Super Admin roles. */
 export const STAFF_ROLES: readonly Role[] = ["owner", "staff", "warehouse", "finance"];
+/** Sri Lanka operations roles (the /operations dashboard). */
+export const OPS_ROLES: readonly Role[] = ["sl_head", "sl_officer"];
+/** Every privileged role signs in with password + authenticator code. */
+export const MFA_ROLES: readonly Role[] = [...STAFF_ROLES, ...OPS_ROLES];
 export type User = {
   id: string;
   email: string;
@@ -34,6 +57,27 @@ function appKey(purpose: string): Buffer {
   const secret = cleanSecret(process.env["HOS_APP_SECRET"]);
   if (secret.length < 20) throw new Error("HOS_APP_SECRET must be set (at least 20 characters)");
   return Buffer.from(hkdfSync("sha256", secret, "house-of-serendip", purpose, 32));
+}
+
+/** Purpose-specific key derived from HOS_APP_SECRET (for modules outside this file). */
+export const appKeyFor = (purpose: string): Buffer => appKey(purpose);
+
+/** Keyed lookup for NIC sign-in: the NIC itself is never stored in plain text. */
+export function nicLookup(canonical: string): Buffer {
+  return createHmac("sha256", appKey("nic-lookup")).update(canonical).digest();
+}
+
+/** Encrypts personal identity data (NIC, date of birth, address) with AES-256-GCM. */
+export function sealPii(text: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", appKey("pii"), iv);
+  return Buffer.concat([iv, c.update(text, "utf8"), c.final(), c.getAuthTag()]).toString("base64url");
+}
+export function openPii(blob: string): string {
+  const b = Buffer.from(blob, "base64url");
+  const d = createDecipheriv("aes-256-gcm", appKey("pii"), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(-16));
+  return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString("utf8");
 }
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -68,7 +112,7 @@ export function matchTotp(
   return null;
 }
 
-async function throttle(d: Db, key: string, limit: number): Promise<void> {
+export async function throttle(d: Db, key: string, limit: number): Promise<void> {
   const keyHash = sha("throttle:" + key);
   const [row] = await d.rows<{
     attempt_count: number;
@@ -124,7 +168,7 @@ export { audit };
 
 type AccountRow = {
   id: string;
-  email: string;
+  email: string | null;
   password_hash: string | null;
   status: string;
   locale: User["locale"];
@@ -153,14 +197,20 @@ export async function login(
     Buffer.byteLength(password) > 256
   )
     throw new AuthError();
-  const email = emailInput.trim().toLowerCase();
+  // Artisans may sign in with their NIC number instead of an email address.
+  const nic = emailInput.includes("@") ? null : parseNic(emailInput);
+  const email = nic ? `nic:${nic.canonical}` : emailInput.trim().toLowerCase();
   await tx(async (d) => {
     await throttle(d, "source:" + source, 30);
     await throttle(d, "account:" + email, 6);
   });
-  const [account] = await db().rows<AccountRow>(ACCOUNT_SQL + " WHERE a.email = ? LIMIT 1", [
-    email,
-  ]);
+  const [account] = nic
+    ? await db().rows<AccountRow>(
+        ACCOUNT_SQL +
+          " JOIN artisan_identities ai ON ai.account_id = a.id WHERE ai.nic_lookup = ? AND m.role_code = 'supplier' LIMIT 1",
+        [nicLookup(nic.canonical)],
+      )
+    : await db().rows<AccountRow>(ACCOUNT_SQL + " WHERE a.email = ? LIMIT 1", [email]);
   dummyHash ??= passwordHash(randomBytes(24).toString("hex"));
   const ok = await verifyPassword(password, account?.password_hash ?? (await dummyHash));
   if (!ok || !account || account.status !== "active" || account.org_status === "suspended") {
@@ -178,7 +228,7 @@ export async function login(
     throw new AuthError();
   }
   let mfaVerified: Date | null = null;
-  if (STAFF_ROLES.includes(account.role_code)) {
+  if (MFA_ROLES.includes(account.role_code)) {
     const [cred] = await db().rows<{
       id: string;
       encrypted_secret: Buffer;
@@ -243,7 +293,7 @@ export async function login(
 
 const toUser = (a: AccountRow): User => ({
   id: a.id,
-  email: a.email,
+  email: a.email ?? "",
   role: a.role_code,
   organisationId: a.organisation_id,
   organisationName: a.organisation_name,
@@ -271,7 +321,7 @@ export async function userFromSession(token: string | undefined): Promise<User |
     Number(row.s_version) !== Number(row.auth_version)
   )
     return null;
-  if (STAFF_ROLES.includes(row.role_code) && !row.mfa_verified_at) return null;
+  if (MFA_ROLES.includes(row.role_code) && !row.mfa_verified_at) return null;
   await db().exec(
     "UPDATE sessions SET idle_expires_at = LEAST(absolute_expires_at, ?) WHERE token_hash = ?",
     [new Date(Date.now() + IDLE_MS), sha(token)],

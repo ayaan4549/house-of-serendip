@@ -14,14 +14,21 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ArtisanRouteImport } from './routes/artisan'
+import { Route as ArtisanActivateRouteImport } from './routes/artisan-activate'
+import { Route as ArtisanRecoverRouteImport } from './routes/artisan-recover'
+import { Route as ArtisanStatementRouteImport } from './routes/artisan-statement'
 import { Route as ArtisansRouteImport } from './routes/artisans'
 import { Route as BasketRouteImport } from './routes/basket'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as OperationsRouteImport } from './routes/operations'
+import { Route as OperationsGrnRouteImport } from './routes/operations-grn'
+import { Route as OperationsStatementRouteImport } from './routes/operations-statement'
 import { Route as PartnershipsRouteImport } from './routes/partnerships'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as StaffActivateRouteImport } from './routes/staff-activate'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WholesaleRouteImport } from './routes/wholesale'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
@@ -54,6 +61,21 @@ const ArtisanRoute = ArtisanRouteImport.update({
   path: '/artisan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArtisanActivateRoute = ArtisanActivateRouteImport.update({
+  id: '/artisan-activate',
+  path: '/artisan-activate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtisanRecoverRoute = ArtisanRecoverRouteImport.update({
+  id: '/artisan-recover',
+  path: '/artisan-recover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArtisanStatementRoute = ArtisanStatementRouteImport.update({
+  id: '/artisan-statement',
+  path: '/artisan-statement',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArtisansRoute = ArtisansRouteImport.update({
   id: '/artisans',
   path: '/artisans',
@@ -79,6 +101,21 @@ const HelpRoute = HelpRouteImport.update({
   path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OperationsRoute = OperationsRouteImport.update({
+  id: '/operations',
+  path: '/operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperationsGrnRoute = OperationsGrnRouteImport.update({
+  id: '/operations-grn',
+  path: '/operations-grn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OperationsStatementRoute = OperationsStatementRouteImport.update({
+  id: '/operations-statement',
+  path: '/operations-statement',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PartnershipsRoute = PartnershipsRouteImport.update({
   id: '/partnerships',
   path: '/partnerships',
@@ -92,6 +129,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffActivateRoute = StaffActivateRouteImport.update({
+  id: '/staff-activate',
+  path: '/staff-activate',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyRoute = VerifyRouteImport.update({
@@ -131,14 +173,21 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
+  '/artisan-activate': typeof ArtisanActivateRoute
+  '/artisan-recover': typeof ArtisanRecoverRoute
+  '/artisan-statement': typeof ArtisanStatementRoute
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
+  '/operations': typeof OperationsRoute
+  '/operations-grn': typeof OperationsGrnRoute
+  '/operations-statement': typeof OperationsStatementRoute
   '/partnerships': typeof PartnershipsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/staff-activate': typeof StaffActivateRoute
   '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
@@ -152,14 +201,21 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
+  '/artisan-activate': typeof ArtisanActivateRoute
+  '/artisan-recover': typeof ArtisanRecoverRoute
+  '/artisan-statement': typeof ArtisanStatementRoute
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
+  '/operations': typeof OperationsRoute
+  '/operations-grn': typeof OperationsGrnRoute
+  '/operations-statement': typeof OperationsStatementRoute
   '/partnerships': typeof PartnershipsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/staff-activate': typeof StaffActivateRoute
   '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
@@ -174,14 +230,21 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/artisan': typeof ArtisanRoute
+  '/artisan-activate': typeof ArtisanActivateRoute
+  '/artisan-recover': typeof ArtisanRecoverRoute
+  '/artisan-statement': typeof ArtisanStatementRoute
   '/artisans': typeof ArtisansRoute
   '/basket': typeof BasketRoute
   '/checkout': typeof CheckoutRoute
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
+  '/operations': typeof OperationsRoute
+  '/operations-grn': typeof OperationsGrnRoute
+  '/operations-statement': typeof OperationsStatementRoute
   '/partnerships': typeof PartnershipsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/staff-activate': typeof StaffActivateRoute
   '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
@@ -197,14 +260,21 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/artisan'
+    | '/artisan-activate'
+    | '/artisan-recover'
+    | '/artisan-statement'
     | '/artisans'
     | '/basket'
     | '/checkout'
     | '/contact'
     | '/help'
+    | '/operations'
+    | '/operations-grn'
+    | '/operations-statement'
     | '/partnerships'
     | '/reset-password'
     | '/setup'
+    | '/staff-activate'
     | '/verify'
     | '/wholesale'
     | '/collections/$slug'
@@ -218,14 +288,21 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/artisan'
+    | '/artisan-activate'
+    | '/artisan-recover'
+    | '/artisan-statement'
     | '/artisans'
     | '/basket'
     | '/checkout'
     | '/contact'
     | '/help'
+    | '/operations'
+    | '/operations-grn'
+    | '/operations-statement'
     | '/partnerships'
     | '/reset-password'
     | '/setup'
+    | '/staff-activate'
     | '/verify'
     | '/wholesale'
     | '/collections/$slug'
@@ -239,14 +316,21 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/artisan'
+    | '/artisan-activate'
+    | '/artisan-recover'
+    | '/artisan-statement'
     | '/artisans'
     | '/basket'
     | '/checkout'
     | '/contact'
     | '/help'
+    | '/operations'
+    | '/operations-grn'
+    | '/operations-statement'
     | '/partnerships'
     | '/reset-password'
     | '/setup'
+    | '/staff-activate'
     | '/verify'
     | '/wholesale'
     | '/collections/$slug'
@@ -261,14 +345,21 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRoute
   ArtisanRoute: typeof ArtisanRoute
+  ArtisanActivateRoute: typeof ArtisanActivateRoute
+  ArtisanRecoverRoute: typeof ArtisanRecoverRoute
+  ArtisanStatementRoute: typeof ArtisanStatementRoute
   ArtisansRoute: typeof ArtisansRoute
   BasketRoute: typeof BasketRoute
   CheckoutRoute: typeof CheckoutRoute
   ContactRoute: typeof ContactRoute
   HelpRoute: typeof HelpRoute
+  OperationsRoute: typeof OperationsRoute
+  OperationsGrnRoute: typeof OperationsGrnRoute
+  OperationsStatementRoute: typeof OperationsStatementRoute
   PartnershipsRoute: typeof PartnershipsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SetupRoute: typeof SetupRoute
+  StaffActivateRoute: typeof StaffActivateRoute
   VerifyRoute: typeof VerifyRoute
   WholesaleRoute: typeof WholesaleRoute
   CollectionsSlugRoute: typeof CollectionsSlugRoute
@@ -314,6 +405,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArtisanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/artisan-activate': {
+      id: '/artisan-activate'
+      path: '/artisan-activate'
+      fullPath: '/artisan-activate'
+      preLoaderRoute: typeof ArtisanActivateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/artisan-recover': {
+      id: '/artisan-recover'
+      path: '/artisan-recover'
+      fullPath: '/artisan-recover'
+      preLoaderRoute: typeof ArtisanRecoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/artisan-statement': {
+      id: '/artisan-statement'
+      path: '/artisan-statement'
+      fullPath: '/artisan-statement'
+      preLoaderRoute: typeof ArtisanStatementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/artisans': {
       id: '/artisans'
       path: '/artisans'
@@ -349,6 +461,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/operations': {
+      id: '/operations'
+      path: '/operations'
+      fullPath: '/operations'
+      preLoaderRoute: typeof OperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operations-grn': {
+      id: '/operations-grn'
+      path: '/operations-grn'
+      fullPath: '/operations-grn'
+      preLoaderRoute: typeof OperationsGrnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/operations-statement': {
+      id: '/operations-statement'
+      path: '/operations-statement'
+      fullPath: '/operations-statement'
+      preLoaderRoute: typeof OperationsStatementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/partnerships': {
       id: '/partnerships'
       path: '/partnerships'
@@ -368,6 +501,13 @@ declare module '@tanstack/react-router' {
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff-activate': {
+      id: '/staff-activate'
+      path: '/staff-activate'
+      fullPath: '/staff-activate'
+      preLoaderRoute: typeof StaffActivateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -421,14 +561,21 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AdminRoute: AdminRoute,
   ArtisanRoute: ArtisanRoute,
+  ArtisanActivateRoute: ArtisanActivateRoute,
+  ArtisanRecoverRoute: ArtisanRecoverRoute,
+  ArtisanStatementRoute: ArtisanStatementRoute,
   ArtisansRoute: ArtisansRoute,
   BasketRoute: BasketRoute,
   CheckoutRoute: CheckoutRoute,
   ContactRoute: ContactRoute,
   HelpRoute: HelpRoute,
+  OperationsRoute: OperationsRoute,
+  OperationsGrnRoute: OperationsGrnRoute,
+  OperationsStatementRoute: OperationsStatementRoute,
   PartnershipsRoute: PartnershipsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SetupRoute: SetupRoute,
+  StaffActivateRoute: StaffActivateRoute,
   VerifyRoute: VerifyRoute,
   WholesaleRoute: WholesaleRoute,
   CollectionsSlugRoute: CollectionsSlugRoute,

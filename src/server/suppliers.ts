@@ -79,6 +79,7 @@ export async function registerSupplier(
   emailInput: string,
   password: string,
   profile: ProfileInput,
+  identity?: { nic: string; dob: string; fullName: string },
 ): Promise<void> {
   const email = String(emailInput ?? "")
     .trim()
@@ -133,6 +134,10 @@ export async function registerSupplier(
       "INSERT INTO supplier_applications (id, artisan_id, revision, status, application_snapshot) VALUES (?,?,1,'draft',?)",
       [randomUUID(), org, JSON.stringify({ ...f, phone: undefined })],
     );
+    if (identity?.nic) {
+      const { attachSelfIdentity } = await import("./srilanka");
+      await attachSelfIdentity(d, account, org, identity.nic, identity.dob, identity.fullName || f.legalName || f.displayName);
+    }
     await audit(d, account, org, "supplier.register", "organisation", org, "success");
   });
 }
@@ -175,7 +180,8 @@ export async function updateOwnProfile(user: User, profile: ProfileInput): Promi
   invalidateCatalogue();
 }
 
-export async function submitApplication(user: User): Promise<void> {
+/** `identityVerifiedInPerson`: assisted onboarding, where an operations officer checked the NIC in person. */
+export async function submitApplication(user: User, identityVerifiedInPerson = false): Promise<void> {
   requireSupplier(user);
   await tx(async (d) => {
     const [a] = await d.rows<{ id: string; status: string }>(
@@ -188,7 +194,8 @@ export async function submitApplication(user: User): Promise<void> {
       "SELECT COUNT(*) AS n FROM supplier_verification_documents WHERE artisan_id = ? AND application_id = ?",
       [user.organisationId, a!.id],
     );
-    if (!Number(docs?.n)) fail("Please upload at least one identity or business document first.");
+    if (!Number(docs?.n) && !identityVerifiedInPerson)
+      fail("Please upload at least one identity or business document first.");
     const [p] = await d.rows<Record<string, unknown>>(
       "SELECT display_name, legal_name, trading_name, brand_name, district, business_registration_ref, craft, story FROM artisan_profiles WHERE organisation_id = ?",
       [user.organisationId],
@@ -312,6 +319,8 @@ export type SubmissionInput = {
   proposedMinor: number;
   currency: string;
   quantity: number;
+  /** Weight of one piece in grams (optional). */
+  weightG?: number;
 };
 
 /** A supplier proposes a product: it is created as "submitted" and never published without admin approval. */
@@ -368,8 +377,14 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
       [product, description.slice(0, 200), JSON.stringify(materials), dimensions || null],
     );
     await d.exec(
-      "INSERT INTO variants (id, artisan_id, product_id, sku, attributes) VALUES (?,?,?,?, '{}')",
-      [variant, user.organisationId, product, supplierSku(product)],
+      "INSERT INTO variants (id, artisan_id, product_id, sku, attributes, weight_g) VALUES (?,?,?,?, '{}', ?)",
+      [
+        variant,
+        user.organisationId,
+        product,
+        supplierSku(product),
+        Number.isSafeInteger(input.weightG) && (input.weightG ?? 0) > 0 && (input.weightG ?? 0) < 1_000_000 ? input.weightG! : null,
+      ],
     );
     await d.exec(
       `INSERT INTO supplier_product_submissions (id, artisan_id, product_id, variant_id, revision, proposed_minor, currency, declared_quantity, proposed_details, status)
@@ -454,12 +469,19 @@ export async function privateMedia(
   user: User,
   mediaId: string,
 ): Promise<{ mime: string; base64: string }> {
-  const staff = ["owner", "staff"].includes(user.role);
-  const [r] = await db().rows<{ mime_type: string; bytes: Buffer; organisation_id: string }>(
-    "SELECT m.mime_type, b.bytes, m.organisation_id FROM media_assets m JOIN media_blobs b ON b.media_id = m.id WHERE m.id = ?",
+  const ops = ["sl_head", "sl_officer"].includes(user.role);
+  const staff = ["owner", "staff"].includes(user.role) || ops;
+  const [r] = await db().rows<{ mime_type: string; bytes: Buffer; organisation_id: string; org_kind: string }>(
+    "SELECT m.mime_type, b.bytes, m.organisation_id, o.kind AS org_kind FROM media_assets m JOIN media_blobs b ON b.media_id = m.id JOIN organisations o ON o.id = m.organisation_id WHERE m.id = ?",
     [mediaId],
   );
-  if (!r || (!staff && r.organisation_id !== user.organisationId)) fail("File not found.");
+  // Sri Lanka operations may open artisan files only, never customer or company files.
+  if (!r || (!staff && r.organisation_id !== user.organisationId) || (ops && r.org_kind !== "artisan"))
+    fail("File not found.");
+  if (staff) {
+    // Every staff view of an artisan's private file (identity documents included) is recorded.
+    await tx((d) => audit(d, user.id, r!.organisation_id, "media.private-view", "media", mediaId, "success"));
+  }
   return { mime: r!.mime_type, base64: r!.bytes.toString("base64") };
 }
 
@@ -602,6 +624,23 @@ export async function supplierDashboard(user: User) {
     "SELECT c.slug, t.title FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' WHERE c.status IN ('published','upcoming') ORDER BY c.sort_order",
   );
   const iso = (v: Date | null) => (v ? v.toISOString() : null);
+  // Balance = earnings at the agreed supplier price minus settlement payments already recorded.
+  // Uses only the artisan's own earning events (never the business ledger, margins or retail prices).
+  const outstanding = await q.rows<{ currency: string; amount_minor: string }>(
+    `SELECT e.currency, SUM(e.quantity * e.agreed_unit_minor) - COALESCE((SELECT SUM(p.amount_minor) FROM supplier_settlement_payments p WHERE p.artisan_id = e.artisan_id AND p.currency = e.currency), 0) AS amount_minor
+       FROM supplier_earning_events e WHERE e.artisan_id = ? GROUP BY e.artisan_id, e.currency`,
+    [org],
+  );
+  // Goods received from this artisan at a Sri Lanka collection centre (only their own).
+  const collected = await db()
+    .rows<{ label_code: string; title: string; collected_on: string; quantity: number; damaged_qty: number; passed_qty: number | null; shipped_qty: number }>(
+      `SELECT gl.label_code, t.title, DATE_FORMAT(gc.collected_on, '%Y-%m-%d') AS collected_on, gl.quantity, gl.damaged_qty, gl.passed_qty, gl.shipped_qty
+         FROM goods_collection_lines gl JOIN goods_collections gc ON gc.id = gl.collection_id JOIN variants v ON v.id = gl.variant_id
+         JOIN product_translations t ON t.product_id = v.product_id AND t.locale = 'en'
+        WHERE gc.artisan_id = ? ORDER BY gc.collected_on DESC LIMIT 100`,
+      [org],
+    )
+    .catch(() => []);
   return {
     profile: profile ? plainProfile(profile) : null,
     application: application
@@ -669,6 +708,16 @@ export async function supplierDashboard(user: User) {
       createdAt: iso(m.created_at),
     })),
     collections,
+    outstanding: outstanding.map((o) => ({ currency: o.currency, amountMinor: Number(o.amount_minor) })),
+    collected: collected.map((c) => ({
+      label: c.label_code,
+      title: c.title,
+      date: c.collected_on,
+      received: Number(c.quantity),
+      damaged: Number(c.damaged_qty),
+      passed: c.passed_qty === null ? null : Number(c.passed_qty),
+      shipped: Number(c.shipped_qty),
+    })),
   };
 }
 /** Converts a profile row to plain text values; the private contact JSON is reduced to the phone number. */
@@ -867,8 +916,18 @@ export async function decideSupplier(
   artisanId: string,
   decision: string,
   reasonInput: string,
+  delegatedToHead = false,
 ): Promise<void> {
-  requireAdmin(user);
+  if (!(delegatedToHead && user.role === "sl_head" && ["approve", "request-info", "reject"].includes(decision)))
+    requireAdmin(user);
+  if (decision === "approve") {
+    const [idn] = await db().rows<{ identity_status: string }>(
+      "SELECT identity_status FROM artisan_identities WHERE organisation_id = ?",
+      [artisanId],
+    );
+    if (idn && idn.identity_status !== "verified")
+      fail("Verify this artisan's identity before approving them.");
+  }
   const rule = DECISIONS[decision] ?? fail("Unknown decision.");
   const reason = text(
     reasonInput,

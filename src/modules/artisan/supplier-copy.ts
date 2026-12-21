@@ -201,6 +201,11 @@ const NOTES: Record<string, [string, string, string]> = {
     "පියවීම් ගෙවීමක් සටහන් කර ඇත.",
     "ஒரு தீர்வுப் பணம் பதிவு செய்யப்பட்டது.",
   ],
+  "shipment.collection": [
+    "A new shipment to the UK is being prepared. Please have your approved products ready by the collection date.",
+    "එක්සත් රාජධානියට නව නැව්ගත කිරීමක් සූදානම් වෙමින් පවතී. එකතු කරන දිනයට පෙර ඔබගේ අනුමත නිෂ්පාදන සූදානම් කරන්න.",
+    "ஐக்கிய இராச்சியத்துக்கான புதிய ஏற்றுமதி தயாராகிறது. சேகரிப்புத் தேதிக்குள் உங்கள் அங்கீகரிக்கப்பட்ட தயாரிப்புகளைத் தயார் செய்யுங்கள்.",
+  ],
   "message.new": [
     "You have a new message.",
     "ඔබට නව පණිවිඩයක් ඇත.",

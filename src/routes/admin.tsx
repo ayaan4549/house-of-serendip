@@ -8,6 +8,7 @@ import { SuppliersManager } from "@/modules/admin/SuppliersManager";
 import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
 import { EmailSettings } from "@/modules/admin/EmailSettings";
+import { AuditLog, TeamManager } from "@/modules/admin/TeamManager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSession } from "@/server/api";
 
@@ -36,6 +37,12 @@ function AdminPage() {
         <h1 className="font-serif text-2xl">No access</h1>
         <p className="mt-2 text-muted-foreground">
           Your account does not have access to the Super Admin dashboard.
+          {["sl_head", "sl_officer"].includes(session.user.role) && (
+            <>
+              {" "}
+              Please use the <a href="/operations" className="underline">Sri Lanka operations dashboard</a>.
+            </>
+          )}
         </p>
         <div className="mt-6">
           <SignOutButton />
@@ -64,6 +71,8 @@ function AdminPage() {
           {["owner", "staff"].includes(session.user.role) && (
             <TabsTrigger value="email">Email &amp; settings</TabsTrigger>
           )}
+          {session.user.role === "owner" && <TabsTrigger value="team">Team &amp; Sri Lanka</TabsTrigger>}
+          {session.user.role === "owner" && <TabsTrigger value="audit">Audit log</TabsTrigger>}
           {["owner", "finance"].includes(session.user.role) && (
             <TabsTrigger value="finance">Finance</TabsTrigger>
           )}
@@ -84,6 +93,16 @@ function AdminPage() {
         <TabsContent value="orders" className="mt-6">
           <OrdersManager />
         </TabsContent>
+        {session.user.role === "owner" && (
+          <TabsContent value="team" className="mt-6">
+            <TeamManager />
+          </TabsContent>
+        )}
+        {session.user.role === "owner" && (
+          <TabsContent value="audit" className="mt-6">
+            <AuditLog />
+          </TabsContent>
+        )}
         {["owner", "staff"].includes(session.user.role) && (
           <TabsContent value="email" className="mt-6">
             <EmailSettings canEdit={session.user.role === "owner"} />

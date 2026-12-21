@@ -118,7 +118,7 @@ export async function createImport(
   reference: string,
   trackingRef: string,
 ): Promise<string> {
-  requireOps(user, ["owner", "staff"]);
+  requireOps(user, ["owner", "staff", "sl_head", "sl_officer"]);
   const ref = reference.trim();
   if (!ref || ref.length > 100) fail("Enter a shipment reference.");
   const id = randomUUID();
@@ -141,7 +141,7 @@ export async function addImportLine(
   weightG: number,
   commodityCode: string,
 ): Promise<void> {
-  requireOps(user, ["owner", "staff"]);
+  requireOps(user, ["owner", "staff", "sl_head", "sl_officer"]);
   posInt(quantity, "Quantity");
   posInt(weightG, "Weight (grams)", true);
   await tx(async (d) => {
@@ -209,8 +209,11 @@ const IMPORT_FLOW = [
   "reconciled",
 ];
 export async function setImportStatus(user: User, importId: string, status: string): Promise<void> {
-  requireOps(user, ["owner", "staff", "warehouse"]);
+  requireOps(user, ["owner", "staff", "warehouse", "sl_head", "sl_officer"]);
   if (!IMPORT_FLOW.includes(status)) fail("Unknown status.");
+  // Sri Lanka operations dispatch shipments; only the UK records arrival and receipt.
+  if (["sl_head", "sl_officer"].includes(user.role) && !["draft", "dispatched", "in-transit"].includes(status))
+    fail("Only the UK team can mark a shipment as arrived or received.");
   await tx(async (d) => {
     if (status !== "draft") {
       const [n] = await d.rows<{ n: number }>(

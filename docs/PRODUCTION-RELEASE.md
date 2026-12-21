@@ -98,8 +98,15 @@ The check is enforced on the server. Visitors see "opens soon", and existing sta
 - Every supplier query is limited to the supplier's own organisation. Suppliers never see selling prices, landed costs, margins, customers or other suppliers.
 - Online payments are not connected. Enabling them later needs a separate approval, provider and security review.
 
+## 3c. Sri Lanka operations (database update 011)
+
+- Install update 011 on staging first (Super Admin → Updates). It only adds tables and columns, and its down file reverses it.
+- On staging, run one clearly labelled TEST walkthrough: assisted registration without email, NIC sign-in, a recovery, receiving and inspecting goods, adding them to a shipment, dispatch, and UK receiving.
+- In production, the owner invites the Head of Operations and Officer from Super Admin → Team after release. Genuine artisan onboarding waits until the privacy notice includes the identity paragraph (see DEVELOPMENT-STATUS.md).
+
 ## 8. Known limitations at launch
 
+- Product videos are not supported (photos only).
 - Super Admin can edit, publish, unpublish and archive the seven collections. Creating new collections and subcollections (for example Coconut Shell Crafts under Woven & Home) is a post-launch enhancement.
 
 - Emails are in English, including those to suppliers. Sinhala and Tamil versions need native-speaker review first.

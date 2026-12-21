@@ -20,7 +20,7 @@ async function orgContacts(orgId: string) {
   return db().rows<{ id: string; email: string; org: string }>(
     `SELECT a.id, a.email, o.name AS org FROM memberships m JOIN accounts a ON a.id = m.account_id
        JOIN organisations o ON o.id = m.organisation_id
-      WHERE m.organisation_id = ? AND m.status = 'active' AND a.status = 'active'`,
+      WHERE m.organisation_id = ? AND m.status = 'active' AND a.status = 'active' AND a.email IS NOT NULL`,
     [orgId],
   );
 }
@@ -257,6 +257,13 @@ export const settlementChanged = (batchId: string, kind: "approved" | "paid", re
         },
         { type: "settlement", id: batchId },
       );
+  });
+
+export const notifyShipmentByEmail = (orgId: string, reference: string, deadline: string) =>
+  safe("shipment-notice", async () => {
+    const when = new Date(`${deadline}T12:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+    for (const c of await orgContacts(orgId))
+      await sendEmail("supplier.shipmentCollection", c.email, { name: c.org, reference, deadline: when }, { type: "organisation", id: orgId });
   });
 
 /** Used by the periodic job and by admin screens. */

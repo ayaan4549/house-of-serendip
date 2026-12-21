@@ -31,6 +31,15 @@ export const EMAIL_TEMPLATES = {
       SIGN_OFF,
     placeholders: ["link"],
   },
+  "account.staffInvite": {
+    label: "Team invitation (staff and Sri Lanka operations)",
+    category: "security",
+    subject: "You have been invited to House of Serendip",
+    body:
+      "Hello,\n\nYou have been invited to join House of Serendip as: {{role}}.\n\nOpen this link within 72 hours to choose your password and set up your authenticator app:\n\n{{link}}\n\nIf you were not expecting this, you can ignore this email." +
+      SIGN_OFF,
+    placeholders: ["role", "link"],
+  },
   "account.passwordChanged": {
     label: "Password changed notice",
     category: "security",
@@ -120,6 +129,15 @@ export const EMAIL_TEMPLATES = {
       "Hello {{name}},\n\nYour product “{{product}}” has been {{decision}}.\n\n{{details}}\n\nPlease sign in to the artisan portal for details." +
       SIGN_OFF,
     placeholders: ["name", "product", "decision", "details"],
+  },
+  "supplier.shipmentCollection": {
+    label: "Monthly shipment: collection deadline",
+    category: "artisan",
+    subject: "Next shipment {{reference}}: bring your goods by {{deadline}}",
+    body:
+      "Hello {{name}},\n\nOur next shipment to the UK is {{reference}}. Please have your approved products ready for collection, or bring them to our collection centre, by {{deadline}}.\n\nOur Sri Lanka team will contact you to arrange this." +
+      SIGN_OFF,
+    placeholders: ["name", "reference", "deadline"],
   },
   "supplier.statement": {
     label: "Monthly settlement statement",

@@ -361,6 +361,8 @@ const strList = (o: Obj, k: string): string[] => {
   });
 };
 const bool = (o: Obj, k: string) => o[k] === true;
+/** Optional text field: missing means empty. */
+const opt = (o: Obj, k: string, max = 6000): string => (o[k] === undefined || o[k] === null ? "" : str(o, k, max));
 
 export const saveCatalogueProduct = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
@@ -543,6 +545,9 @@ export const registerSupplierAccount = createServerFn({ method: "POST" })
       email: str(o, "email", 254),
       password: str(o, "password", 256),
       profile: profileInput(obj(o["profile"])),
+      nic: opt(o, "nic", 20),
+      dob: opt(o, "dob", 10),
+      fullName: opt(o, "fullName", 180),
     };
   })
   .handler(async ({ data }) =>
@@ -550,7 +555,11 @@ export const registerSupplierAccount = createServerFn({ method: "POST" })
       sameOrigin();
       await (await import("./launch")).requireLaunchOpen("supplier registration");
       const { registerSupplier } = await import("./suppliers");
-      await registerSupplier(data.email, data.password, data.profile);
+      await registerSupplier(data.email, data.password, data.profile, {
+        nic: data.nic,
+        dob: data.dob,
+        fullName: data.fullName,
+      });
       await (await import("./notifications")).accountCreated(data.email, "supplier");
       // Sign the new supplier straight in (suppliers do not need an authenticator app).
       const { login, SESSION_COOKIE } = await import("./auth");
@@ -1251,3 +1260,372 @@ export const completePasswordReset = createServerFn({ method: "POST" })
 export const getLaunchStatus = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => (await import("./launch")).launchStatus()),
 );
+
+// ---------------- Team (UK Super Admin) and staff invitations ----------------
+export const getTeam = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./team")).listTeam(await signedIn())),
+);
+export const inviteTeam = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ email: str(o, "email", 254), role: str(o, "role", 20) }))(obj(d)))
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./team")).inviteTeamMember(u, d.email, d.role)),
+  );
+export const setTeamStatus = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), action: str(o, "action", 12) === "reactivate" ? ("reactivate" as const) : ("suspend" as const) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./team")).setTeamMemberStatus(u, d.id, d.action)),
+  );
+export const setTeamRole = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36), role: str(o, "role", 20) }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await import("./team")).changeTeamRole(u, d.id, d.role)));
+export const startStaffInvite = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ token: str(o, "token", 60), password: str(o, "password", 256) }))(obj(d)))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const r = await (await import("./team")).startInvitation(data.token, data.password);
+      const QR = await import("qrcode");
+      return { email: r.email, role: r.role, secret: r.secret, qr: await QR.toString(r.uri, { type: "svg", margin: 1, width: 220 }) };
+    }),
+  );
+export const confirmStaffInvite = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ token: str(o, "token", 60), code: str(o, "code", 12) }))(obj(d)))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      await (await import("./team")).confirmInvitation(data.token, data.code);
+      return true;
+    }),
+  );
+
+// ---------------- Sri Lanka operations ----------------
+const SL = async () => import("./srilanka");
+export const getOpsDashboard = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await SL()).operationsDashboard(await signedIn())),
+);
+export const opsListArtisans = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ q: opt(obj(d), "q", 100) }))
+  .handler(async ({ data }) => catalogueSafely(async () => (await SL()).listArtisans(await signedIn(), data.q)));
+export const opsArtisan = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) => catalogueSafely(async () => (await SL()).artisanDetail(await signedIn(), data.id)));
+export const opsRegisterArtisan = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      fullName: str(o, "fullName", 180),
+      nic: str(o, "nic", 20),
+      dob: str(o, "dob", 10),
+      mobile: opt(o, "mobile", 40),
+      email: opt(o, "email", 254),
+      address: str(o, "address", 500),
+      district: str(o, "district", 100),
+      province: str(o, "province", 60),
+      businessName: opt(o, "businessName", 180),
+      businessReg: opt(o, "businessReg", 120),
+      crafts: str(o, "crafts", 400),
+      language: opt(o, "language", 2),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      await (await import("./launch")).requireLaunchOpen("artisan onboarding");
+      return (await SL()).registerArtisanAssisted(u, d);
+    }),
+  );
+export const opsRevealIdentity = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      return (await SL()).revealIdentity(await signedIn(), data.id);
+    }),
+  );
+export const opsVerifyIdentity = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      id: str(o, "id", 36),
+      decision: str(o, "decision", 10) === "rejected" ? ("rejected" as const) : ("verified" as const),
+      method: str(o, "method", 60),
+      note: opt(o, "note", 500),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).verifyIdentity(u, d.id, d.decision, d.method, d.note)),
+  );
+export const opsRecordConsent = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36), version: str(o, "version", 40) }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).recordConsent(u, d.id, d.version)));
+export const opsActivationCode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).issueActivationCode(u, d.id)));
+export const opsRequestRecovery = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), check: str(o, "check", 120), note: opt(o, "note", 500) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).requestAssistedRecovery(u, d.id, d.check, d.note)),
+  );
+export const opsDecideRecovery = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), approve: bool(o, "approve"), note: opt(o, "note", 500) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).decideAssistedRecovery(u, d.id, d.approve, d.note) ?? "Request declined."),
+  );
+/** Submits an artisan's application after identity, consent and profile are complete. */
+export const opsSubmitApplication = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const sl = await SL();
+      const a = await sl.artisanDetail(u, d.id);
+      if (a.identity !== "verified") throw new Error("Please verify the artisan's identity first.");
+      if (!a.consent) throw new Error("Please record the artisan's consent first.");
+      await (await import("./suppliers")).submitApplication(sl.actingFor(u, a.orgId, a.business), true);
+      await (await import("./notifications")).supplierApplicationSubmitted(a.business, a.orgId);
+    }),
+  );
+/** Supplier decision by the Head of Operations, only when the owner has delegated it. */
+export const opsDecideSupplier = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ orgId: str(o, "orgId", 36), decision: str(o, "decision", 20), reason: opt(o, "reason", 2000) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const s = await (await import("./settings")).getSettings();
+      if (u.role !== "sl_head" || s["ops.delegate.supplierApproval"] !== "true")
+        throw new Error("Please ask the UK team: supplier approval has not been delegated.");
+      await (await import("./suppliers")).decideSupplier(u, d.orgId, d.decision, d.reason, true);
+      await (await import("./notifications")).supplierDecided(d.orgId, d.decision, d.reason);
+    }),
+  );
+export const opsAcceptAgreement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36), agreementId: str(o, "agreementId", 36) }))(obj(d)))
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const sl = await SL();
+      const a = await sl.artisanDetail(u, d.id);
+      if (!a.consent) throw new Error("Please record the artisan's consent first.");
+      await (await import("./suppliers")).acceptAgreement(sl.actingFor(u, a.orgId, a.business), d.agreementId);
+    }),
+  );
+export const opsSubmitProduct = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      title: str(o, "title", 180),
+      description: str(o, "description", 5000),
+      collection: str(o, "collection", 80),
+      materials: opt(o, "materials", 600),
+      dimensions: opt(o, "dimensions", 200),
+      proposedMinor: int(o, "proposedMinor"),
+      currency: str(o, "currency", 3),
+      quantity: int(o, "quantity"),
+      weightG: typeof o["weightG"] === "number" ? int(o, "weightG") : 0,
+    };
+  })
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const sl = await SL();
+      const a = await sl.artisanDetail(u, d.id);
+      const id = await (await import("./suppliers")).submitProduct(sl.actingFor(u, a.orgId, a.business), d as never);
+      await (await import("./notifications")).productSubmitted(a.business, d.title);
+      return id;
+    }),
+  );
+export const opsAddProductPhoto = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), productId: str(o, "productId", 36), base64: str(o, "base64", 6_000_000) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const sl = await SL();
+      const a = await sl.artisanDetail(u, d.id);
+      await (await import("./suppliers")).addSubmissionPhoto(sl.actingFor(u, a.orgId, a.business), d.productId, d.base64);
+    }),
+  );
+export const opsShipments = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await SL()).exportShipments(await signedIn())),
+);
+export const opsAddToShipment = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      importId: str(o, "importId", 36),
+      productId: str(o, "productId", 36),
+      quantity: int(o, "quantity"),
+      weightG: int(o, "weightG"),
+      code: opt(o, "code", 20),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).addToExportShipment(u, d.importId, d.productId, d.quantity, d.weightG, d.code)),
+  );
+export const opsUploadDocument = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ importId: str(o, "importId", 36), kind: str(o, "kind", 40), reference: opt(o, "reference", 100), base64: str(o, "base64", 6_000_000) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).uploadExportDocument(u, d.importId, d.kind, d.reference, d.base64)),
+  );
+export const opsSaveLocation = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ code: str(o, "code", 40), name: str(o, "name", 120), address: opt(o, "address", 300), active: o["active"] !== false }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).saveCollectionLocation(u, d.code, d.name, d.address, d.active)),
+  );
+export const opsRecordCollection = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    const lines = o["lines"];
+    if (!Array.isArray(lines) || lines.length > 50) throw new Error("Invalid request");
+    return {
+      orgId: str(o, "orgId", 36),
+      locationId: str(o, "locationId", 36),
+      importId: opt(o, "importId", 36),
+      date: str(o, "date", 10),
+      note: opt(o, "note", 500),
+      lines: lines.map((l) =>
+        ((x) => ({ productId: str(x, "productId", 36), expected: int(x, "expected"), received: int(x, "received"), damaged: int(x, "damaged") }))(obj(l)),
+      ),
+    };
+  })
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).recordCollection(u, d)));
+export const slInspect = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ lineId: str(o, "lineId", 36), passed: int(o, "passed"), failed: int(o, "failed"), note: opt(o, "note", 500) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).inspectCollectionLine(u, d.lineId, d.passed, d.failed, d.note)),
+  );
+export const opsGoodsReceivedNote = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) => catalogueSafely(async () => (await SL()).goodsReceivedNote(await signedIn(), data.id)));
+const scheduleInput = (o: Obj) => ({
+  reference: opt(o, "reference", 80),
+  mode: opt(o, "mode", 4),
+  deadline: opt(o, "deadline", 10),
+  plannedDispatch: opt(o, "plannedDispatch", 10),
+  eta: opt(o, "eta", 10),
+  forwarder: opt(o, "forwarder", 160),
+  cartons: typeof o["cartons"] === "number" ? (o["cartons"] as number) : 0,
+  grossWeightG: typeof o["grossWeightG"] === "number" ? (o["grossWeightG"] as number) : 0,
+  packingNote: opt(o, "packingNote", 500),
+  tracking: opt(o, "tracking", 160),
+});
+export const opsCreateShipment = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => scheduleInput(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).createShipmentSchedule(u, d)));
+export const opsUpdateShipment = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ importId: str(o, "importId", 36), ...scheduleInput(o) }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).updateShipmentSchedule(u, d.importId, d)));
+export const opsDispatchShipment = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ importId: str(o, "importId", 36), date: str(o, "date", 10) }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).dispatchShipment(u, d.importId, d.date)));
+export const opsNotifyArtisans = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ importId: str(o, "importId", 36), orgIds: strList(o, "orgIds") }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).notifyShipmentArtisans(u, d.importId, d.orgIds)));
+export const slAddExpense = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      category: str(o, "category", 60),
+      description: str(o, "description", 300),
+      amountMinor: int(o, "amountMinor"),
+      currency: str(o, "currency", 3),
+      date: str(o, "date", 10),
+      receipt: opt(o, "receipt", 120),
+      importId: opt(o, "importId", 36),
+      receiptBase64: opt(o, "receiptBase64", 6_000_000),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).addOpsExpense(u, d)));
+export const opsExpenses = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await SL()).listOpsExpenses(await signedIn())),
+);
+export const opsDecideExpense = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36), approve: bool(o, "approve"), note: opt(o, "note", 300) }))(obj(d)))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).decideOpsExpense(u, d.id, d.approve, d.note)));
+export const getRemuneration = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await SL()).listRemuneration(await signedIn())),
+);
+export const recordRemuneration = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      kind: str(o, "kind", 40),
+      description: str(o, "description", 300),
+      amountMinor: int(o, "amountMinor"),
+      currency: str(o, "currency", 3),
+      period: opt(o, "period", 40),
+      importId: opt(o, "importId", 36),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await SL()).recordRemuneration(u, d)));
+export const progressRemuneration = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), action: str(o, "action", 8) === "paid" ? ("paid" as const) : ("approve" as const), reference: opt(o, "reference", 120) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await SL()).progressRemuneration(u, d.id, d.action, d.reference)),
+  );
+export const getAuditLog = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ filter: opt(obj(d), "filter", 40) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      const { requireRole } = await import("./auth");
+      requireRole(await currentUser(), ["owner"]);
+      const { db } = await import("./db");
+      const rows = await db().rows<{ created_at: Date; action: string; object_type: string; outcome: string; actor: string | null }>(
+        `SELECT e.created_at, e.action, e.object_type, e.outcome, a.email AS actor FROM audit_events e LEFT JOIN accounts a ON a.id = e.actor_id
+          WHERE (? = '' OR e.action LIKE CONCAT(?, '%')) ORDER BY e.created_at DESC LIMIT 300`,
+        [data.filter, data.filter],
+      );
+      return rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() }));
+    }),
+  );
+
+// ---------------- Artisan activation and recovery (public, NIC based) ----------------
+export const artisanRedeemCode = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ nic: str(o, "nic", 20), code: str(o, "code", 20), password: str(o, "password", 256) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      return (await SL()).redeemCode(data.nic, data.code, data.password, getRequestIP({ xForwardedFor: true }) ?? "unknown");
+    }),
+  );
+export const artisanStartRecovery = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ((o) => ({ nic: str(o, "nic", 20), dob: str(o, "dob", 10) }))(obj(d)))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const started = Date.now();
+      await (await SL())
+        .startArtisanRecovery(data.nic, data.dob, getRequestIP({ xForwardedFor: true }) ?? "unknown")
+        .catch((e) => {
+          if (/Too many/i.test(String(e?.message))) throw e;
+        });
+      const wait = 700 - (Date.now() - started);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      return true;
+    }),
+  );
+
+/** The same statement the artisan sees, opened by operations staff for printing (recorded in the audit log). */
+export const opsArtisanStatement = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      const u = await signedIn();
+      const sl = await SL();
+      const a = await sl.artisanDetail(u, data.id);
+      const { supplierDashboard } = await import("./suppliers");
+      const { audit } = await import("./auth");
+      const { tx } = await import("./db");
+      await tx((d) => audit(d, u.id, a.orgId, "ops.statement-viewed", "organisation", a.orgId, "success"));
+      return { name: a.name, business: a.business, data: await supplierDashboard(sl.actingFor(u, a.orgId, a.business)) };
+    }),
+  );

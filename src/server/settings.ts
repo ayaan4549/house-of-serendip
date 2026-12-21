@@ -15,6 +15,8 @@ export const SETTING_DEFAULTS = {
   "email.name.admin": "House of Serendip Notifications",
   "site.url": "https://houseofserendip.com",
   "orders.reservationHours": "72",
+  "ops.delegate.supplierApproval": "false",
+  "ops.delegate.expenseApproval": "false",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = Record<SettingKey, string>;
@@ -48,6 +50,8 @@ export function cleanSetting(key: SettingKey, raw: string): string {
   const v = raw.trim();
   switch (key) {
     case "email.enabled":
+    case "ops.delegate.supplierApproval":
+    case "ops.delegate.expenseApproval":
       if (v !== "true" && v !== "false") throw new Error("Choose on or off.");
       return v;
     case "email.from":
