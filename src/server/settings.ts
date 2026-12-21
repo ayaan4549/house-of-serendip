@@ -17,6 +17,13 @@ export const SETTING_DEFAULTS = {
   "orders.reservationHours": "72",
   "ops.delegate.supplierApproval": "false",
   "ops.delegate.expenseApproval": "false",
+  // Launch controls: each service also needs the policies published (see launch.ts).
+  "launch.artisanRegistration": "false",
+  "launch.customerRegistration": "false",
+  "launch.wholesaleApplications": "false",
+  "launch.retailOrdering": "false",
+  "launch.wholesaleOrdering": "false",
+  "launch.onlinePayments": "false",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = Record<SettingKey, string>;
@@ -52,7 +59,18 @@ export function cleanSetting(key: SettingKey, raw: string): string {
     case "email.enabled":
     case "ops.delegate.supplierApproval":
     case "ops.delegate.expenseApproval":
+    case "launch.artisanRegistration":
+    case "launch.customerRegistration":
+    case "launch.wholesaleApplications":
+    case "launch.retailOrdering":
+    case "launch.wholesaleOrdering":
       if (v !== "true" && v !== "false") throw new Error("Choose on or off.");
+      return v;
+    case "launch.onlinePayments":
+      if (v !== "false")
+        throw new Error(
+          "Online payments need a separate approval and a connected payment provider, so they cannot be switched on here yet.",
+        );
       return v;
     case "email.from":
       if (!EMAIL.test(v) || !v.toLowerCase().endsWith("@" + SENDING_DOMAIN))

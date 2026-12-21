@@ -225,7 +225,8 @@ export function LiveBasketPage() {
 function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
   const [mode, setMode] = useState<"in" | "retail" | "wholesale">("in");
   const [error, setError] = useState<string | null>(null);
-  const launchOpen = useLaunchOpen();
+  const customerOpen = useLaunchOpen("customerRegistration");
+  const tradeOpen = useLaunchOpen("wholesaleApplications");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -255,24 +256,24 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
         <Button variant={mode === "in" ? "default" : "outline"} onClick={() => setMode("in")}>
           Sign in
         </Button>
-        {launchOpen && (
-          <>
-            <Button
-              variant={mode === "retail" ? "default" : "outline"}
-              onClick={() => setMode("retail")}
-            >
-              Create account
-            </Button>
-            <Button
-              variant={mode === "wholesale" ? "default" : "outline"}
-              onClick={() => setMode("wholesale")}
-            >
-              Apply for a trade account
-            </Button>
-          </>
+        {customerOpen && (
+          <Button
+            variant={mode === "retail" ? "default" : "outline"}
+            onClick={() => setMode("retail")}
+          >
+            Create account
+          </Button>
+        )}
+        {tradeOpen && (
+          <Button
+            variant={mode === "wholesale" ? "default" : "outline"}
+            onClick={() => setMode("wholesale")}
+          >
+            Apply for a trade account
+          </Button>
         )}
       </div>
-      {launchOpen === false && (
+      {customerOpen === false && tradeOpen === false && (
         <p className="mt-3 text-sm text-muted-foreground">{LAUNCH_MESSAGE}</p>
       )}
       <form onSubmit={submit} className="mt-4 space-y-3">
@@ -341,7 +342,8 @@ function useSessionState() {
 }
 
 export function LiveCheckoutPage() {
-  const launchOpen = useLaunchOpen();
+  const retailOpen = useLaunchOpen("retailOrdering");
+  const wholesaleOpen = useLaunchOpen("wholesaleOrdering");
   const [hours, setHours] = useState(72);
   useEffect(() => {
     getReservationHours()
@@ -356,6 +358,7 @@ export function LiveCheckoutPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [placed, setPlaced] = useState<string | null>(null);
   const isCustomer = session?.user && ["retail", "wholesale"].includes(session.user.role);
+  const launchOpen = session?.user?.role === "wholesale" ? wholesaleOpen : retailOpen;
   useEffect(() => {
     if (isCustomer)
       getMyAccount()

@@ -21,6 +21,7 @@ import { SignInForm, SignOutButton } from "@/modules/admin/AuthForms";
 import { ContentEditor } from "@/modules/admin/ContentEditor";
 import { CatalogueManager } from "@/modules/admin/CatalogueManager";
 import { SystemPanel } from "@/modules/admin/SystemPanel";
+import { LaunchControls } from "@/modules/admin/LaunchControls";
 import { SuppliersManager } from "@/modules/admin/SuppliersManager";
 import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
@@ -203,7 +204,12 @@ function AdminShell({ user }: { user: SessionUser }) {
       {section === "email" && <EmailSettings canEdit={owner} />}
       {section === "team" && <TeamManager />}
       {section === "audit" && <AuditLog />}
-      {section === "system" && <SystemPanel />}
+      {section === "system" && (
+        <div className="space-y-6">
+          <LaunchControls />
+          <SystemPanel />
+        </div>
+      )}
       {!nav.some((n) => n.value === section) && (
         <p className="flex items-center gap-2 text-muted-foreground">
           <BarChart3 className="h-4 w-4" /> Choose a section.

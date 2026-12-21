@@ -551,7 +551,7 @@ export const registerSupplierAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       sameOrigin();
-      await (await import("./launch")).requireLaunchOpen("supplier registration");
+      await (await import("./launch")).requireService("artisanRegistration");
       const { registerSupplier } = await import("./suppliers");
       await registerSupplier(data.email, data.password, data.profile, {
         nic: data.nic,
@@ -988,7 +988,7 @@ export const registerCustomerAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       sameOrigin();
-      await (await import("./launch")).requireLaunchOpen("account registration");
+      await (await import("./launch")).requireService(data.kind === "wholesale" ? "wholesaleApplications" : "customerRegistration");
       await (
         await import("./orders")
       ).registerCustomer(data.kind, data.email, data.password, data.name, data.business);
@@ -1039,7 +1039,7 @@ export const placeMyOrder = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) =>
     runAction(data, async (u, d) => {
-      await (await import("./launch")).requireLaunchOpen("ordering");
+      await (await import("./launch")).requireService(u.role === "wholesale" ? "wholesaleOrdering" : "retailOrdering");
       const id = await (await import("./orders")).placeOrder(u, d.lines, d.addressId);
       await (await import("./notifications")).orderPlaced(id);
       return id;
@@ -1337,7 +1337,7 @@ export const opsRegisterArtisan = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) =>
     runAction(data, async (u, d) => {
-      await (await import("./launch")).requireLaunchOpen("artisan onboarding");
+      await (await import("./launch")).requireService("artisanRegistration");
       return (await SL()).registerArtisanAssisted(u, d);
     }),
   );

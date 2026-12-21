@@ -142,7 +142,7 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
   const t = supplierText(lang);
   const router = useRouter();
   const [mode, setMode] = useState<"in" | "up">("in");
-  const launchOpen = useLaunchOpen();
+  const launchOpen = useLaunchOpen("artisanRegistration");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const field = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -200,8 +200,8 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
       </div>
       {launchOpen === false && (
         <p className="mt-3 text-sm text-muted-foreground">
-          Supplier registration opens soon, once our privacy notice and supplier terms are
-          published. Existing suppliers can sign in.
+          Supplier registration opens soon. Existing suppliers can sign in, and our Sri Lanka team
+          can help artisans register.
         </p>
       )}
       <form onSubmit={submit} className="mt-6 space-y-3">
