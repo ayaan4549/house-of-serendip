@@ -86,7 +86,7 @@ export function SupplierPortal({
       {!signedIn ? (
         <Entry lang={lang} />
       ) : role !== "supplier" ? (
-        <p className="mt-8">This page is for supplier accounts. Staff use the Super Admin.</p>
+        <StaffNotice />
       ) : (
         <Dashboard lang={lang} />
       )}
@@ -769,6 +769,25 @@ function Messages({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function StaffNotice() {
+  const router = useRouter();
+  return (
+    <div className="mt-8 space-y-3">
+      <p>You are signed in with a House of Serendip staff account. This page is for supplier accounts.</p>
+      <p className="text-sm text-muted-foreground">To test as a supplier without losing your staff sign-in, use a private (incognito) window instead.</p>
+      <Button
+        variant="outline"
+        onClick={async () => {
+          await signOut();
+          await router.invalidate();
+        }}
+      >
+        Sign out to use a supplier account
+      </Button>
     </div>
   );
 }
