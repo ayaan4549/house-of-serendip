@@ -14,20 +14,12 @@ import {
 } from "@/server/api";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
-const gbp = (m: number | null | undefined, cur = "GBP") =>
-  m === null || m === undefined
-    ? "—"
-    : `${cur === "GBP" ? "£" : cur + " "}${(m / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
-const NEXT: Record<string, string[]> = {
-  "awaiting-payment": ["paid", "cancelled"],
-  paid: ["picking", "cancelled"],
-  picking: ["packed", "cancelled"],
-  packed: ["dispatched", "cancelled"],
-  dispatched: ["delivered"],
+const gbp = (m: number | null | undefined, cur = "GBP") => {
+  if (m === null || m === undefined) return "—";
+  const sign = m < 0 ? "−" : "";
+  const amount = (Math.abs(m) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 });
+  return `${sign}${cur === "GBP" ? "£" : cur + " "}${amount}`;
 };
-
-export function OrdersManager() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof getAdminOrders>> | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const load = async () => {

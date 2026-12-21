@@ -71,6 +71,29 @@ Tests: 117/117 app tests, 29/29 backend tests, type check and production build p
 - Suppliers see their own statements and notifications only.
 - A reconciliation panel checks that lot quantities add up, reservations match, nothing is negative and dispatched orders are fully allocated.
 
+## End-to-end test on staging (21 Dec 2026) — passed
+
+The whole chain was checked with clearly labelled TEST data (shipment `gnei-01`, a TEST photo, tracking `TEST-TRACK-001`):
+
+1. Supplier "Gnei" was approved and the agreement signed by both sides. Their product was approved at a £12.00 agreed price.
+2. Shipment: 12 bowls, with £30 freight and LKR 4,300 clearance (converted to £10.00 at 430 LKR per £1). Landed cost £15.33 per bowl; costs approved.
+3. Receiving: 11 received (1 damaged) and 1 missing. 10 passed QC and the shop showed "10 in stock".
+4. Selling price set at £23 retail and £19 trade, then published.
+5. A test customer ordered 2: £46.00, awaiting payment. The shop dropped to "8 available", the customer saw the order in My account, and the customer was refused access to Super Admin.
+6. The order went paid (recorded) → picking → packed → dispatched.
+7. Finance: revenue £46.00, cost of goods £30.66, gross profit £15.34 (33.35%), 8 consigned units held, £24.00 owed to Gnei. Reconciliation passed.
+8. Gnei's December statement (£24.00) was prepared and approved. A duplicate statement was refused. No payment was recorded, because none was made.
+
+Fixes made during the test:
+- Exchange rates are now entered as "LKR per £1", with sanity limits.
+- An empty or unreceived shipment can't be marked received.
+- The approval screen shows the agreement currency.
+- Real products no longer carry showcase labels.
+- MariaDB reserved-word bug fixed.
+- Supplier portal offers a sign-out when a staff account is signed in.
+
+Test data left on staging: Gnei, product "Custom Coconut Shell Bowls" (TEST photo), shipment gnei-01, order 0d1bbaa3, December statement, and the owner's three sample expenses. Unpublish or archive before any real launch.
+
 ## Still to connect
 
 - The remaining website content (footer, contact, policies, wholesale information, SEO, banners and images).
