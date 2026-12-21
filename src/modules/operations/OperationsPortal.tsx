@@ -1533,7 +1533,9 @@ function ShipmentCard({ s, dash, t, act }: { s: Ship; dash: Dash; t: T; act: Run
     <Box title={`${s.reference} · ${s.status}${s.transport_mode ? ` · ${s.transport_mode}` : ""}`}>
       <p className="text-sm text-muted-foreground">
         {s.cycle_label ? `${s.cycle_label} · ` : ""}
-        {s.collection_location_id ? `${dash.locations.find((l) => l.id === s.collection_location_id)?.name ?? ""} · ` : ""}
+        {s.collection_location_id
+          ? `${dash.locations.find((l) => l.id === s.collection_location_id)?.name ?? ""} · `
+          : ""}
         Deadline {s.deadline ?? "—"} · planned dispatch {s.planned ?? "—"} · dispatched{" "}
         {s.dispatched ?? "—"} · ETA {s.eta ?? "—"} · forwarder {s.forwarder ?? "—"} · cartons{" "}
         {s.cartons ?? "—"} · {s.gross_weight_g ? `${s.gross_weight_g / 1000} kg` : "—"} · tracking{" "}
