@@ -283,6 +283,13 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
   - Do not restyle it.
 - **Tests:** 183 pass, including 14 new ones for delivery, the trade minimum, remittances, payouts, documents and the partner agreement. The build passes.
 - **Trade applications:** these now open independently. They need only the privacy notice and trading information plus their own switch. Trade ordering and every other service still need all five policies. The "Apply for a trade account" button opens the application form directly.
+- **Production database:** a Hostinger manual backup was taken at 20:30 on 21 Dec 2026 and includes u712135987_hos_live. Update 013 was installed on production at about 21:05 from Super Admin → System, which now reports 13 updates installed and up to date. Checked afterwards:
+  - all six launch switches are off;
+  - the partner record shows Lakshan Expo Ceylon International (Pvt) Ltd with the agreement in draft and the company and bank not verified;
+  - documents and remittances are empty;
+  - reconciliation reports that all stock, reservations and sales agree;
+  - no delivery bands are set yet.
+- **Rollback:** restore the 20:30 backup, and redeploy commit 4ddd927 (code before these releases) or 1c42dd2.
 - **Migration 013 check:** applied to a scratch MariaDB 10.11 after 001–012, with sample settlements and partner fees. Every existing value was unchanged. The update is additive: new tables, one status value added, the partner row inserted, nothing dropped or deleted.
 - **Owner to do before ordering opens:** enter the delivery bands and each product's packed weight and size.
 - **Still pending:**
