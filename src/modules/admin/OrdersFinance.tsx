@@ -20,6 +20,16 @@ const gbp = (m: number | null | undefined, cur = "GBP") => {
   const amount = (Math.abs(m) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 });
   return `${sign}${cur === "GBP" ? "£" : cur + " "}${amount}`;
 };
+const NEXT: Record<string, string[]> = {
+  "awaiting-payment": ["paid", "cancelled"],
+  paid: ["picking", "cancelled"],
+  picking: ["packed", "cancelled"],
+  packed: ["dispatched", "cancelled"],
+  dispatched: ["delivered"],
+};
+
+export function OrdersManager() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAdminOrders>> | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const load = async () => {
