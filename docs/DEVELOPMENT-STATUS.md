@@ -298,6 +298,33 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
   - a live test of assisted recovery with a second approver;
   - the approved letterhead artwork, if it differs from the current design.
 
+## Working policy (from 21 Dec 2026)
+
+- All approved work targets the live site, https://houseofserendip.com: the production application and database. Push to `development/phase-1` only.
+- Staging (`integration/live-platform`, moral-lemonchiffon-crow-01.hostingersite.com) is kept for emergency recovery only. Do not deploy to it, and do not delete it.
+- Before each release:
+  - run the essential local checks: type check, the affected tests and a build;
+  - take a Hostinger backup before any database change;
+  - keep the previous commit as the rollback point.
+- Never put demonstration records into production. Real payments stay off until separately authorised.
+
+## Separate services: registrations, trade applications, approval, ordering, payments (21 Dec 2026)
+
+| Service | Needs | Control |
+| --- | --- | --- |
+| Artisan registration | Privacy notice + trading information | Its own switch |
+| Customer registration | Privacy notice + trading information | Its own switch |
+| Trade (wholesale) applications | Privacy notice + trading information | Its own switch |
+| Trade account approval | Always available to staff with "customers" permission | Manual, in Super Admin → Orders → Trade applications |
+| Retail ordering | All five policies + trading information | Its own switch |
+| Trade ordering | All five policies + trading information, and an approved trade account | Its own switch |
+| Online payments (retail and trade) | Separate authorisation and a connected provider | Locked off |
+
+- Closed services show their own message: what still needs publishing, or that the service is not open yet. This replaces the generic "open soon" text.
+- Trade applications collect the business name, type, address, phone, and optionally a website and company or charity number. These are stored as a business address record, so no database change was needed. Super Admin lists applications pending first, with these details and whether the email address is confirmed.
+- Pending, approved and rejected trade customers can all sign in. Their account page shows a trade section: status, the £150 minimum, payment in full before dispatch, delivery within Great Britain, and whether trade ordering is open.
+- Orders from unapproved trade accounts are refused by the server.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

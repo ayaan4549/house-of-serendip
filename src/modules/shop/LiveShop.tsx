@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VerifyEmailBanner } from "./VerifyEmailBanner";
-import { LAUNCH_MESSAGE, useLaunchOpen } from "./useLaunch";
+import { useLaunch } from "./useLaunch";
 import type { Product } from "@/data/products";
 import {
   getMyAccount,
@@ -250,11 +250,57 @@ function OrderTotals({ quote }: { quote: Awaited<ReturnType<typeof quoteMyBasket
   );
 }
 
+/** The trade customer's dashboard: application status, terms and whether trade ordering is open. */
+function TradePanel({ trade }: { trade: { approval_status: string; legal_name: string } }) {
+  const ordering = useLaunch("wholesaleOrdering");
+  const status = trade.approval_status;
+  return (
+    <section className="mt-6 rounded-lg border p-4 text-sm">
+      <h2 className="text-lg font-medium">Trade account · {trade.legal_name}</h2>
+      {status === "approved" ? (
+        <>
+          <p className="mt-1">
+            <strong>Approved.</strong> Trade prices are shown across the shop and in your basket
+            while you are signed in.
+          </p>
+          <ul className="mt-2 list-disc pl-5 text-muted-foreground">
+            <li>Minimum trade order £150.</li>
+            <li>Orders are paid in full before dispatch; we do not offer credit terms.</li>
+            <li>Delivery within Great Britain, with the charge shown before you order.</li>
+          </ul>
+          <p className="mt-2">
+            {ordering.open ? (
+              <a href="/shop" className="underline">
+                Browse the shop and order at trade prices
+              </a>
+            ) : (
+              ordering.message || "Checking whether trade ordering is open…"
+            )}
+          </p>
+        </>
+      ) : status === "rejected" ? (
+        <p className="mt-1">
+          We were not able to approve this trade account. Please email info@houseofserendip.com if
+          you would like to discuss it.
+        </p>
+      ) : (
+        <p className="mt-1">
+          <strong>Application received.</strong> We are checking your business details and will
+          email you when your trade account has been reviewed. Please confirm your email address if
+          asked above.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
   const [mode, setMode] = useState<"in" | "retail" | "wholesale">("in");
   const [error, setError] = useState<string | null>(null);
-  const customerOpen = useLaunchOpen("customerRegistration");
-  const tradeOpen = useLaunchOpen("wholesaleApplications");
+  const customer = useLaunch("customerRegistration");
+  const trade = useLaunch("wholesaleApplications");
+  const customerOpen = customer.open;
+  const tradeOpen = trade.open;
   // /account?apply=trade (from the Wholesale page) opens the trade application directly.
   useEffect(() => {
     if (tradeOpen && new URLSearchParams(window.location.search).get("apply") === "trade")
@@ -276,6 +322,13 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
             password: g("password"),
             name: g("name"),
             business: g("business"),
+            line1: g("line1"),
+            city: g("city"),
+            postcode: g("postcode"),
+            phone: g("phone"),
+            businessType: g("businessType"),
+            website: g("website"),
+            companyNumber: g("companyNumber"),
           },
         });
       await onDone();
@@ -306,8 +359,11 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
           </Button>
         )}
       </div>
-      {customerOpen === false && tradeOpen === false && (
-        <p className="mt-3 text-sm text-muted-foreground">{LAUNCH_MESSAGE}</p>
+      {(customerOpen === false || tradeOpen === false) && (
+        <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+          {customerOpen === false && <p>{customer.message}</p>}
+          {tradeOpen === false && <p>{trade.message}</p>}
+        </div>
       )}
       <form onSubmit={submit} className="mt-4 space-y-3">
         <div>
@@ -332,10 +388,59 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
           </div>
         )}
         {mode === "wholesale" && (
-          <div>
-            <Label htmlFor="cb">Business name</Label>
-            <Input id="cb" name="business" required />
-          </div>
+          <fieldset className="space-y-3">
+            <div>
+              <Label htmlFor="cb">Business name</Label>
+              <Input id="cb" name="business" required autoComplete="organization" />
+            </div>
+            <div>
+              <Label htmlFor="ct">Type of business</Label>
+              <select
+                id="ct"
+                name="businessType"
+                required
+                className="w-full rounded-md border bg-background px-3 py-2"
+                defaultValue=""
+              >
+                <option value="" disabled>
+                  Choose…
+                </option>
+                <option>Shop or boutique</option>
+                <option>Gallery or museum shop</option>
+                <option>Hotel, restaurant or hospitality</option>
+                <option>Interior design or architecture</option>
+                <option>Online retailer</option>
+                <option>Corporate gifting or events</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="ca">Business address</Label>
+              <Input id="ca" name="line1" required autoComplete="address-line1" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="cc">Town or city</Label>
+                <Input id="cc" name="city" required autoComplete="address-level2" />
+              </div>
+              <div>
+                <Label htmlFor="cpc">Postcode</Label>
+                <Input id="cpc" name="postcode" required autoComplete="postal-code" />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="cph">Business phone</Label>
+              <Input id="cph" name="phone" type="tel" required autoComplete="tel" />
+            </div>
+            <div>
+              <Label htmlFor="cw">Website or social page (optional)</Label>
+              <Input id="cw" name="website" autoComplete="url" />
+            </div>
+            <div>
+              <Label htmlFor="cn2">Company or charity number (optional)</Label>
+              <Input id="cn2" name="companyNumber" />
+            </div>
+          </fieldset>
         )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -355,7 +460,8 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
         )}
         {mode === "wholesale" && (
           <p className="text-xs text-muted-foreground">
-            Trade prices appear once we have approved your business.
+            We check every application by hand and email you once your business is approved. Trade
+            prices then appear when you sign in. Applying does not commit you to an order.
           </p>
         )}
       </form>
@@ -375,8 +481,10 @@ function useSessionState() {
 }
 
 export function LiveCheckoutPage() {
-  const retailOpen = useLaunchOpen("retailOrdering");
-  const wholesaleOpen = useLaunchOpen("wholesaleOrdering");
+  const retail = useLaunch("retailOrdering");
+  const wholesale = useLaunch("wholesaleOrdering");
+  const retailOpen = retail.open;
+  const wholesaleOpen = wholesale.open;
   const [hours, setHours] = useState(72);
   useEffect(() => {
     getReservationHours()
@@ -475,7 +583,11 @@ export function LiveCheckoutPage() {
           >
             Place order (pay later)
           </Button>
-          {launchOpen === false && <p className="mt-2 text-sm">{LAUNCH_MESSAGE}</p>}
+          {launchOpen === false && (
+            <p className="mt-2 text-sm">
+              {session?.user?.role === "wholesale" ? wholesale.message : retail.message}
+            </p>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
             No payment is taken online. Your items are reserved for {hours} hours while we arrange
             payment with you; unpaid orders are then released.
@@ -589,6 +701,7 @@ export function LiveAccountPage() {
               </button>
             </p>
             <VerifyEmailBanner />
+            {account.trade && <TradePanel trade={account.trade} />}
             <h2 className="mt-6 text-lg font-medium">Orders</h2>
             {account.orders.length === 0 ? (
               <p className="text-sm text-muted-foreground">No orders yet.</p>

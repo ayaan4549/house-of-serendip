@@ -28,12 +28,22 @@ const text = (v: unknown, name: string, max: number, required = true) => {
 };
 
 // ---------------- accounts ----------------
+export type TradeApplication = {
+  line1: string;
+  city: string;
+  postcode: string;
+  phone: string;
+  businessType: string;
+  website: string;
+  companyNumber: string;
+};
 export async function registerCustomer(
   kind: "retail" | "wholesale",
   emailInput: string,
   password: string,
   name: string,
   businessName: string,
+  business?: TradeApplication,
 ): Promise<void> {
   const email = String(emailInput ?? "")
     .trim()
@@ -44,6 +54,25 @@ export async function registerCustomer(
     fail("Use a password of at least 12 characters.");
   const display = text(name, "Your name", 180);
   const legal = kind === "wholesale" ? text(businessName, "Business name", 180) : "";
+  // A trade application carries the business details staff check before approving it.
+  const biz =
+    kind === "wholesale"
+      ? {
+          type: "business",
+          name: legal,
+          contact: display,
+          line1: text(business?.line1, "Business address", 160),
+          city: text(business?.city, "Town or city", 100),
+          postcode: text(business?.postcode, "Postcode", 12).toUpperCase(),
+          country: "GB",
+          phone: text(business?.phone, "Phone", 40),
+          businessType: text(business?.businessType, "Type of business", 80),
+          website: text(business?.website, "Website", 200, false),
+          companyNumber: text(business?.companyNumber, "Company or charity number", 40, false),
+        }
+      : null;
+  if (biz && !/^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/.test(biz.postcode))
+    fail("Enter a valid UK postcode for the business.");
   const hash = await passwordHash(password);
   await tx(async (d) => {
     const [taken] = await d.rows<{ n: number }>(
@@ -71,12 +100,17 @@ export async function registerCustomer(
       "INSERT INTO memberships (account_id, organisation_id, role_code, status) VALUES (?,?,?, 'active')",
       [account, org, kind],
     );
-    if (kind === "wholesale")
+    if (kind === "wholesale") {
       await d.exec(
         "INSERT INTO wholesale_profiles (organisation_id, legal_name, approval_status) VALUES (?,?, 'pending')",
         [org, legal],
       );
-    else
+      await d.exec("INSERT INTO addresses (id, organisation_id, address_json) VALUES (?,?,?)", [
+        randomUUID(),
+        org,
+        JSON.stringify(biz),
+      ]);
+    } else
       await d.exec("INSERT INTO customer_profiles (organisation_id, display_name) VALUES (?,?)", [
         org,
         display,
@@ -304,6 +338,8 @@ export async function placeOrder(
       fail("We currently deliver to England, Scotland and Wales only.");
     // Prices, delivery and the trade minimum are all recalculated here: the browser is never trusted.
     const q = await quote(d, user, lines);
+    if (user.role === "wholesale" && q.channel !== "wholesale")
+      fail("Your trade account is awaiting approval. We will email you once it has been reviewed.");
     if (q.blocker) fail(q.blocker);
     const shippingMinor = q.delivery.ok
       ? q.delivery.priceMinor
@@ -465,15 +501,46 @@ export async function adminOrders(user: User) {
             (SELECT GROUP_CONCAT(CONCAT(l.quantity, ' × ', JSON_UNQUOTE(JSON_EXTRACT(l.item_snapshot, '$.title'))) SEPARATOR ', ') FROM order_lines l WHERE l.order_id = o.id) AS items
        FROM orders o JOIN organisations b ON b.id = o.buyer_id WHERE o.mode = 'verified' ORDER BY o.created_at DESC LIMIT 300`,
   );
-  const trade = await db().rows<{
+  const tradeRows = await db().rows<{
     id: string;
     legal_name: string;
     approval_status: string;
     email: string;
+    email_verified: number;
+    created_at: Date;
+    details: unknown;
   }>(
-    `SELECT w.organisation_id AS id, w.legal_name, w.approval_status, a.email FROM wholesale_profiles w JOIN memberships m ON m.organisation_id = w.organisation_id
-       JOIN accounts a ON a.id = m.account_id ORDER BY w.created_at DESC`,
+    `SELECT w.organisation_id AS id, w.legal_name, w.approval_status, a.email, a.email_verified_at IS NOT NULL AS email_verified, w.created_at,
+            (SELECT ad.address_json FROM addresses ad WHERE ad.organisation_id = w.organisation_id
+              AND JSON_UNQUOTE(JSON_EXTRACT(ad.address_json, '$.type')) = 'business' ORDER BY ad.created_at LIMIT 1) AS details
+       FROM wholesale_profiles w JOIN memberships m ON m.organisation_id = w.organisation_id
+       JOIN accounts a ON a.id = m.account_id
+      ORDER BY w.approval_status = 'pending' DESC, w.created_at DESC`,
   );
+  const trade = tradeRows.map((t) => {
+    const v = (typeof t.details === "string" ? JSON.parse(t.details) : t.details) as Record<
+      string,
+      string
+    > | null;
+    return {
+      id: t.id,
+      legal_name: t.legal_name,
+      approval_status: t.approval_status,
+      email: t.email,
+      emailVerified: !!Number(t.email_verified),
+      appliedAt: new Date(t.created_at).toISOString().slice(0, 10),
+      details: v
+        ? {
+            contact: v["contact"] ?? "",
+            address: [v["line1"], v["city"], v["postcode"]].filter(Boolean).join(", "),
+            phone: v["phone"] ?? "",
+            businessType: v["businessType"] ?? "",
+            website: v["website"] ?? "",
+            companyNumber: v["companyNumber"] ?? "",
+          }
+        : null,
+    };
+  });
   return {
     orders: rows.map((r) => ({
       ...r,

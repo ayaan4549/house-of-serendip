@@ -1,6 +1,6 @@
-// Launch controls. On the live site each commercial service needs BOTH:
-//   1. the policy prerequisite: privacy, terms, delivery, returns and cookie policies plus trading
-//      information published in Website content; and
+// Launch controls. On the live site each service needs BOTH:
+//   1. its own information published in Website content: registrations and trade applications need the
+//      privacy notice and trading information; ordering needs all five policies and trading information; and
 //   2. the owner's explicit switch for that service in Super Admin → System → Launch controls.
 // Publishing policies never opens anything by itself. Online payments cannot be switched on: no
 // payment provider is connected, and that needs a separate approval.
@@ -8,6 +8,7 @@
 import { stagingActive } from "../lib/staging-gate";
 import { publishedCopy } from "./content";
 import { getSettings, type SettingKey } from "./settings";
+import { launchMessage, PUBLIC_REQUIREMENT } from "../lib/launch-messages";
 
 export const LAUNCH_REQUIREMENTS = [
   ["policyPrivacy", "Privacy notice"],
@@ -21,8 +22,8 @@ export const LAUNCH_REQUIREMENTS = [
 
 type Requirement = (typeof LAUNCH_REQUIREMENTS)[number][0];
 const ALL: readonly Requirement[] = LAUNCH_REQUIREMENTS.map(([k]) => k);
-/** Applying for a trade account collects contact and business details only: it needs the privacy notice and
- * trading information. Buying (and the trade terms that go with it) still needs every policy. */
+/** Opening an account or applying (artisan, customer or trade) collects personal and business details only:
+ * it needs the privacy notice and trading information. Buying needs every policy. */
 const PRIVACY_AND_TRADING: readonly Requirement[] = [
   "policyPrivacy",
   "companyName",
@@ -33,12 +34,12 @@ export const LAUNCH_SERVICES = {
   artisanRegistration: {
     setting: "launch.artisanRegistration",
     label: "Artisan registration (self and assisted)",
-    requires: ALL,
+    requires: PRIVACY_AND_TRADING,
   },
   customerRegistration: {
     setting: "launch.customerRegistration",
     label: "Customer registration",
-    requires: ALL,
+    requires: PRIVACY_AND_TRADING,
   },
   wholesaleApplications: {
     setting: "launch.wholesaleApplications",
@@ -69,6 +70,8 @@ export async function launchStatus(): Promise<{
   switches: Record<LaunchService, boolean>;
   /** Unpublished requirements per service. */
   missingFor: Record<LaunchService, string[]>;
+  /** What a visitor is told for each service that is closed (empty when open). */
+  messages: Record<LaunchService, string>;
 }> {
   const staging = stagingActive();
   const copy = await publishedCopy().catch(() => null);
@@ -81,6 +84,7 @@ export async function launchStatus(): Promise<{
   const switches = {} as Record<LaunchService, boolean>;
   const services = {} as Record<LaunchService, boolean>;
   const missingFor = {} as Record<LaunchService, string[]>;
+  const messages = {} as Record<LaunchService, string>;
   for (const [k, v] of Object.entries(LAUNCH_SERVICES) as [
     LaunchService,
     (typeof LAUNCH_SERVICES)[LaunchService],
@@ -91,17 +95,18 @@ export async function launchStatus(): Promise<{
     ).map(([, label]) => label);
     const ready = staging || missingFor[k].length === 0;
     services[k] = k === "onlinePayments" ? false : ready && switches[k];
+    const publicMissing = ready
+      ? []
+      : (v.requires as readonly string[])
+          .filter((r) => absent.has(r))
+          .map((r) => PUBLIC_REQUIREMENT[r]!);
+    messages[k] = services[k] ? "" : launchMessage(k, k === "onlinePayments" ? [] : publicMissing);
   }
-  return { open, missing, staging, services, switches, missingFor };
+  return { open, missing, staging, services, switches, missingFor, messages };
 }
 
 export async function requireService(service: LaunchService): Promise<void> {
   const s = await launchStatus();
   if (s.services[service]) return;
-  const what = LAUNCH_SERVICES[service].label.toLowerCase();
-  throw new Error(
-    s.staging || s.missingFor[service].length === 0
-      ? `Please check back soon: ${what} is not open yet.`
-      : `Please check back soon: ${what} opens once our policies and trading information are published.`,
-  );
+  throw new Error(s.messages[service]);
 }

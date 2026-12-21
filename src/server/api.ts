@@ -1002,6 +1002,15 @@ export const registerCustomerAccount = createServerFn({ method: "POST" })
       password: str(o, "password", 256),
       name: str(o, "name", 200),
       business: str(o, "business", 200),
+      details: {
+        line1: opt(o, "line1", 160),
+        city: opt(o, "city", 100),
+        postcode: opt(o, "postcode", 12),
+        phone: opt(o, "phone", 40),
+        businessType: opt(o, "businessType", 80),
+        website: opt(o, "website", 200),
+        companyNumber: opt(o, "companyNumber", 40),
+      },
     };
   })
   .handler(async ({ data }) =>
@@ -1014,7 +1023,14 @@ export const registerCustomerAccount = createServerFn({ method: "POST" })
       );
       await (
         await import("./orders")
-      ).registerCustomer(data.kind, data.email, data.password, data.name, data.business);
+      ).registerCustomer(
+        data.kind,
+        data.email,
+        data.password,
+        data.name,
+        data.business,
+        data.kind === "wholesale" ? data.details : undefined,
+      );
       await (
         await import("./notifications")
       ).accountCreated(data.email, data.kind === "wholesale" ? "trade" : "customer", data.business);

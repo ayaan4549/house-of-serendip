@@ -152,13 +152,30 @@ export function OrdersManager() {
         <h3 className="text-lg font-medium">Trade (wholesale) applications</h3>
         {data.trade.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            None yet. Businesses apply from My account.
+            None yet. Businesses apply from the Wholesale page. Check each business before approving
+            it; approval does not open trade ordering, which has its own switch.
           </p>
         )}
         <ul className="text-sm">
           {data.trade.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-2 border-t py-2">
-              {t.legal_name} · {t.email} · <strong>{t.approval_status}</strong>
+              <span className="min-w-64 flex-1">
+                <strong>{t.legal_name}</strong> · {t.approval_status} · applied {t.appliedAt}
+                <span className="block text-muted-foreground">
+                  {t.details?.contact ? `${t.details.contact} · ` : ""}
+                  {t.email} {t.emailVerified ? "(email confirmed)" : "(email not yet confirmed)"}
+                  {t.details?.phone ? ` · ${t.details.phone}` : ""}
+                </span>
+                {t.details && (
+                  <span className="block text-muted-foreground">
+                    {t.details.businessType} · {t.details.address}
+                    {t.details.website ? ` · ${t.details.website}` : ""}
+                    {t.details.companyNumber
+                      ? ` · Company/charity no. ${t.details.companyNumber}`
+                      : ""}
+                  </span>
+                )}
+              </span>
               {t.approval_status !== "approved" && (
                 <Button
                   size="sm"

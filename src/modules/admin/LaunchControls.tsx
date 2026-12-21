@@ -9,7 +9,11 @@ const LABELS: [keyof Status["switches"], string, string][] = [
     "Artisans registering themselves, and assisted registration by the Sri Lanka team",
   ],
   ["customerRegistration", "Customer registration", "New retail customer accounts"],
-  ["wholesaleApplications", "Wholesale applications", "New trade account applications"],
+  [
+    "wholesaleApplications",
+    "Wholesale applications",
+    "Businesses applying for a trade account. You approve each one in Orders → Trade applications; approving does not open trade ordering.",
+  ],
   ["retailOrdering", "Retail ordering", "Retail customers placing orders"],
   ["wholesaleOrdering", "Wholesale ordering", "Approved trade customers placing orders"],
   [
