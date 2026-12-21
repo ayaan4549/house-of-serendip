@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { opsGoodsReceivedNote } from "@/server/api";
+import { Letterhead } from "@/components/Letterhead";
 
 export const Route = createFileRoute("/operations-grn")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -30,23 +31,20 @@ function Page() {
   const td = "border-b py-1 pr-3";
   return (
     <article className="mx-auto max-w-3xl bg-white p-6 text-sm text-black">
-      <div className="flex justify-between">
-        <div>
-          <img src="/logo-mark-96.png" alt="" width={48} height={48} className="mb-2 rounded-sm" />
-          <h1 className="font-serif text-2xl">
-            Goods received note · භාණ්ඩ ලැබීම් සටහන · பொருள் பெறுதல் குறிப்பு
-          </h1>
-          <p>
-            {n.reference} · {n.collected_on} · {n.location}
-          </p>
-          <p>
-            Artisan: <strong>{n.artisan}</strong> · Received by: {n.staff}
-          </p>
-        </div>
+      <Letterhead
+        title="Goods received note · භාණ්ඩ ලැබීම් සටහන · பொருள் பெறுதல் குறிப்பு"
+        sriLanka
+      >
         <button onClick={() => window.print()} className="h-10 rounded border px-4 print:hidden">
           Print
         </button>
-      </div>
+      </Letterhead>
+      <p>
+        {n.reference} · {n.collected_on} · {n.location}
+      </p>
+      <p>
+        Artisan: <strong>{n.artisan}</strong> · Received by: {n.staff}
+      </p>
       <table className="mt-4 w-full">
         <thead>
           <tr className="text-left">

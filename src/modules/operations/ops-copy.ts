@@ -19,6 +19,9 @@ const W = {
   expenses: ["Expenses", "වියදම්", "செலவுகள்"],
   recovery: ["Account recovery", "ගිණුම් ප්‍රතිසාධනය", "கணக்கு மீட்பு"],
   remuneration: ["Partner remuneration", "හවුල්කරු ගෙවීම්", "பங்காளர் ஊதியம்"],
+  // Pending native-speaker review.
+  artisanPayments: ["Artisan payments", "ශිල්පී ගෙවීම්", "கைவினைஞர் கொடுப்பனவுகள்"],
+  businessDocuments: ["Documents", "ලේඛන", "ஆவணங்கள்"],
   tasks: ["Tasks", "කාර්යයන්", "பணிகள்"],
   noTasks: ["Nothing waiting.", "කිසිවක් බලාපොරොත්තුවෙන් නැත.", "நிலுவையில் எதுவும் இல்லை."],
   totalArtisans: ["Registered artisans", "ලියාපදිංචි ශිල්පීන්", "பதிவுசெய்த கைவினைஞர்கள்"],

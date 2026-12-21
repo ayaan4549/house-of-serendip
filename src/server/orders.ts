@@ -7,6 +7,14 @@ import { audit, type User } from "./auth";
 import { can, canAny } from "../lib/permissions";
 import { CatalogueError, invalidateCatalogue } from "./catalogue";
 import { db, tx, type Db } from "./db";
+import {
+  deliveryFor,
+  isGreatBritainPostcode,
+  parseTariff,
+  tradeMinimum,
+  type DeliveryQuote,
+  type ParcelItem,
+} from "../lib/delivery";
 
 const fail = (m: string): never => {
   throw new CatalogueError(m);
@@ -89,6 +97,8 @@ export async function saveAddress(user: User, address: Record<string, string>): 
     phone: text(address["phone"], "Phone", 40, false),
   };
   if (!/^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/.test(a.postcode)) fail("Enter a valid UK postcode.");
+  if (!isGreatBritainPostcode(a.postcode))
+    fail("We currently deliver to England, Scotland and Wales only.");
   const id = randomUUID();
   await db().exec("INSERT INTO addresses (id, organisation_id, address_json) VALUES (?,?,?)", [
     id,
@@ -121,15 +131,25 @@ async function channelFor(d: Db, user: User | null): Promise<"retail" | "wholesa
 }
 
 /** Server-side price and stock check: the browser's basket is never trusted for prices or availability. */
-export async function quote(
-  d: Db,
-  user: User | null,
-  lines: BasketLine[],
-): Promise<{ channel: "retail" | "wholesale"; lines: Quoted[]; totalMinor: number }> {
+export type Quote = {
+  channel: "retail" | "wholesale";
+  lines: Quoted[];
+  goodsMinor: number;
+  delivery: DeliveryQuote;
+  /** Present for trade orders only. */
+  minimum: { requiredMinor: number; countedMinor: number; met: boolean; basis: string } | null;
+  /** Goods plus delivery: everything the customer pays. No VAT is charged while not VAT registered. */
+  totalMinor: number;
+  /** One reason the order cannot be placed yet, or null. */
+  blocker: string | null;
+};
+
+export async function quote(d: Db, user: User | null, lines: BasketLine[]): Promise<Quote> {
   if (!Array.isArray(lines) || lines.length === 0 || lines.length > 50)
     fail("Your basket is empty.");
   const channel = await channelFor(d, user);
   const out: Quoted[] = [];
+  const parcel: ParcelItem[] = [];
   for (const l of lines) {
     const qty = Number(l.quantity);
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > 999)
@@ -143,8 +163,12 @@ export async function quote(
       unit: string | null;
       min_qty: number | null;
       available: string | null;
+      weight_g: number | null;
+      length_mm: number | null;
+      width_mm: number | null;
+      height_mm: number | null;
     }>(
-      `SELECT v.id AS variant_id, t.title, p.mode, p.status, o.status AS supplier_status,
+      `SELECT v.id AS variant_id, t.title, p.mode, p.status, o.status AS supplier_status, v.weight_g, v.length_mm, v.width_mm, v.height_mm,
               (SELECT pr.amount_minor FROM prices pr JOIN price_lists pl ON pl.id = pr.price_list_id AND pl.channel = ?
                 WHERE pr.variant_id = v.id AND pr.status = 'approved' AND pr.valid_from <= UTC_TIMESTAMP(6) AND (pr.valid_until IS NULL OR pr.valid_until > UTC_TIMESTAMP(6))
                 ORDER BY pr.min_quantity DESC LIMIT 1) AS unit,
@@ -195,11 +219,55 @@ export async function quote(
       ok: !problem,
       problem,
     });
+    if (!problem)
+      parcel.push({
+        quantity: qty,
+        weightG: p.weight_g === null ? null : Number(p.weight_g),
+        lengthMm: p.length_mm === null ? null : Number(p.length_mm),
+        widthMm: p.width_mm === null ? null : Number(p.width_mm),
+        heightMm: p.height_mm === null ? null : Number(p.height_mm),
+      });
   }
+  const { getSettings } = await import("./settings");
+  const settings = await getSettings();
+  const goodsMinor = out.filter((x) => x.ok).reduce((s, x) => s + x.unitMinor * x.quantity, 0);
+  let tariff: ReturnType<typeof parseTariff>;
+  try {
+    tariff = parseTariff(settings["delivery.tariff"]);
+  } catch {
+    tariff = [];
+  }
+  const delivery = deliveryFor(tariff, parcel);
+  const deliveryMinor = delivery.ok ? delivery.priceMinor : 0;
+  const rule = {
+    minimumMinor: Number(settings["wholesale.minimumMinor"]) || 0,
+    includesDelivery: settings["wholesale.minimumIncludesDelivery"] === "true",
+    includesVat: settings["wholesale.minimumIncludesVat"] === "true",
+  };
+  const minimum =
+    channel === "wholesale"
+      ? {
+          // No VAT is charged while House of Serendip is not VAT registered, so VAT adds nothing yet.
+          ...tradeMinimum(rule, goodsMinor, deliveryMinor, 0),
+          basis: `goods${rule.includesDelivery ? " + delivery" : ""}${rule.includesVat ? " + VAT" : ""}`,
+        }
+      : null;
+  const badLine = out.find((l) => !l.ok);
+  const blocker = badLine
+    ? `${badLine.title}: ${badLine.problem}`
+    : !delivery.ok
+      ? delivery.problem
+      : minimum && !minimum.met
+        ? `The minimum trade order is £${(minimum.requiredMinor / 100).toFixed(2)} (${minimum.basis}). Add £${((minimum.requiredMinor - minimum.countedMinor) / 100).toFixed(2)} more.`
+        : null;
   return {
     channel,
     lines: out,
-    totalMinor: out.filter((x) => x.ok).reduce((s, x) => s + x.unitMinor * x.quantity, 0),
+    goodsMinor,
+    delivery,
+    minimum,
+    totalMinor: goodsMinor + deliveryMinor,
+    blocker,
   };
 }
 export const quoteBasket = (user: User | null, lines: BasketLine[]) => quote(db(), user, lines);
@@ -229,9 +297,17 @@ export async function placeOrder(
       [addressId, user.organisationId],
     );
     if (!addr) fail("Choose a delivery address.");
+    const address = (
+      typeof addr!.address_json === "string" ? JSON.parse(addr!.address_json) : addr!.address_json
+    ) as { postcode?: string };
+    if (!isGreatBritainPostcode(String(address.postcode ?? "")))
+      fail("We currently deliver to England, Scotland and Wales only.");
+    // Prices, delivery and the trade minimum are all recalculated here: the browser is never trusted.
     const q = await quote(d, user, lines);
-    const bad = q.lines.find((l) => !l.ok);
-    if (bad) fail(`${bad.title}: ${bad.problem}`);
+    if (q.blocker) fail(q.blocker);
+    const shippingMinor = q.delivery.ok
+      ? q.delivery.priceMinor
+      : fail("Delivery could not be calculated.");
     const orderId = randomUUID(),
       basketId = randomUUID(),
       op = randomUUID();
@@ -241,7 +317,7 @@ export async function placeOrder(
     );
     await d.exec(
       `INSERT INTO orders (id, buyer_id, channel, currency, mode, status, address_snapshot, tax_snapshot, shipping_minor, operation_id, expires_at)
-                  VALUES (?,?,?, 'GBP', 'verified', 'awaiting-payment', ?, ?, 0, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ${hours} HOUR))`,
+                  VALUES (?,?,?, 'GBP', 'verified', 'awaiting-payment', ?, ?, ?, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ${hours} HOUR))`,
       [
         orderId,
         user.organisationId,
@@ -252,7 +328,10 @@ export async function placeOrder(
         JSON.stringify({
           vatRegistered: false,
           note: "Prices include no VAT: House of Serendip is not VAT registered.",
+          delivery: q.delivery.ok ? { band: q.delivery.band, weightG: q.delivery.weightG } : null,
+          tradeMinimum: q.minimum,
         }),
+        shippingMinor,
         op,
       ],
     );

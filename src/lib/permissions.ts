@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   "ops.inspection": "Sri Lanka: local quality inspection",
   "ops.shipments": "Sri Lanka: prepare and dispatch export shipments",
   "ops.expenses": "Sri Lanka: record local expenses",
+  "ops.payouts": "Sri Lanka: record payments made to artisans from partner funds, with evidence",
   "ops.manage":
     "Sri Lanka: collection centres, identity reveals, recovery approvals, local oversight",
 } as const;

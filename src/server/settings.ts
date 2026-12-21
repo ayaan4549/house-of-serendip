@@ -2,6 +2,7 @@
 // anything not saved falls back to these defaults.
 import { audit, type User } from "./auth";
 import { db, tx } from "./db";
+import { parseTariff } from "../lib/delivery";
 
 export const SETTING_DEFAULTS = {
   "email.enabled": "false",
@@ -24,6 +25,11 @@ export const SETTING_DEFAULTS = {
   "launch.retailOrdering": "false",
   "launch.wholesaleOrdering": "false",
   "launch.onlinePayments": "false",
+  // Delivery and trade minimum: placeholders until the courier and trade terms are confirmed.
+  "delivery.tariff": "[]",
+  "wholesale.minimumMinor": "15000",
+  "wholesale.minimumIncludesDelivery": "false",
+  "wholesale.minimumIncludesVat": "false",
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = Record<SettingKey, string>;
@@ -64,6 +70,8 @@ export function cleanSetting(key: SettingKey, raw: string): string {
     case "launch.wholesaleApplications":
     case "launch.retailOrdering":
     case "launch.wholesaleOrdering":
+    case "wholesale.minimumIncludesDelivery":
+    case "wholesale.minimumIncludesVat":
       if (v !== "true" && v !== "false") throw new Error("Choose on or off.");
       return v;
     case "launch.onlinePayments":
@@ -86,6 +94,14 @@ export function cleanSetting(key: SettingKey, raw: string): string {
       if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v.replace(/\/$/, "")))
         throw new Error("Enter the website address starting with https://, without a path.");
       return v.replace(/\/$/, "");
+    case "delivery.tariff":
+      return JSON.stringify(parseTariff(v));
+    case "wholesale.minimumMinor": {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > 10_000_000)
+        throw new Error("Enter the trade minimum in pence, for example 15000 for £150.");
+      return String(n);
+    }
     case "orders.reservationHours": {
       const n = Number(v);
       if (!Number.isInteger(n) || n < 1 || n > 720)

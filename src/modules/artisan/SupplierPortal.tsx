@@ -643,6 +643,29 @@ function Dashboard({
                   </tbody>
                 </table>
               )}
+              {d.payouts.length > 0 && (
+                <div>
+                  <h3 className="font-medium">{t("payments")}</h3>
+                  <table className="mt-2 w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-muted-foreground">
+                        <th className="py-2">{t("paidOn")}</th>
+                        <th>{t("amount")}</th>
+                        <th>{t("reference")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.payouts.map((p) => (
+                        <tr key={p.reference + p.paidOn} className="border-t">
+                          <td className="py-2">{p.paidOn}</td>
+                          <td>{money(p.amountLkrMinor, "LKR")}</td>
+                          <td className="font-mono text-xs">{p.reference}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               <a
                 href={`/artisan-statement?lang=${lang}`}
                 target="_blank"

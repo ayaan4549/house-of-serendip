@@ -780,6 +780,7 @@ export async function supplierDashboard(user: User) {
       currency: o.currency,
       amountMinor: Number(o.amount_minor),
     })),
+    payouts: await (await import("./partner")).artisanPayoutsFor(org),
     collected: collected.map((c) => ({
       label: c.label_code,
       title: c.title,

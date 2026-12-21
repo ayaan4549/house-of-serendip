@@ -1167,14 +1167,14 @@ const DOC_KINDS = [
   "airway-bill",
   "other",
 ];
-function sniffDocument(bytes: Buffer): string {
+export function sniffDocument(bytes: Buffer): string {
   const head = bytes.subarray(0, 8).toString("latin1");
   if (head.startsWith("%PDF")) return "application/pdf";
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
   if (head.startsWith("\x89PNG")) return "image/png";
   return fail("Upload a PDF, JPEG or PNG file.");
 }
-async function storePrivate(d: Db, orgId: string, bytes: Buffer): Promise<string> {
+export async function storePrivate(d: Db, orgId: string, bytes: Buffer): Promise<string> {
   if (!bytes.length || bytes.length > 4 * 1024 * 1024) fail("Files must be smaller than 4 MB.");
   const mime = sniffDocument(bytes);
   const media = randomUUID();
@@ -1192,7 +1192,7 @@ async function storePrivate(d: Db, orgId: string, bytes: Buffer): Promise<string
   await d.exec("INSERT INTO media_blobs (media_id, bytes) VALUES (?, ?)", [media, bytes]);
   return media;
 }
-const platformOrg = async (d: Db) =>
+export const platformOrg = async (d: Db) =>
   (
     await d.rows<{ id: string }>(
       "SELECT id FROM organisations WHERE kind = 'platform' ORDER BY created_at LIMIT 1",

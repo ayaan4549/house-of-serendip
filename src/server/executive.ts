@@ -103,7 +103,7 @@ export async function executiveOverview(user: User): Promise<ExecutiveOverview> 
         "SELECT COUNT(*) AS v FROM settlement_batches WHERE status IN ('draft','review')",
       ),
       approvedUnpaid: await one(
-        "SELECT COUNT(*) AS v FROM settlement_batches WHERE status = 'approved'",
+        "SELECT COUNT(*) AS v FROM settlement_batches WHERE status IN ('approved','remitted')",
       ),
     };
   }

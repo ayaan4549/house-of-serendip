@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Boxes,
+  FileText,
   HandCoins,
   KeyRound,
   LayoutDashboard,
@@ -23,6 +24,8 @@ import {
 } from "@/components/workspace/WorkspaceShell";
 import { LifecycleTable } from "@/components/workspace/Lifecycle";
 import { TeamManager } from "@/modules/admin/TeamManager";
+import { PartnerSettlements } from "@/modules/finance/PartnerSettlements";
+import { BusinessDocuments } from "@/modules/finance/PartnerDocuments";
 import { SignOutButton } from "@/modules/admin/AuthForms";
 import { opsText, type OpsLang } from "./ops-copy";
 import {
@@ -212,6 +215,20 @@ export function OperationsPortal({ role, email }: { role: string; email: string 
       group: t("money"),
       show: role === "sl_head" || role === "owner",
     },
+    {
+      value: "payments",
+      label: t("artisanPayments"),
+      icon: HandCoins,
+      group: t("money"),
+      show: has("ops.payouts"),
+    },
+    {
+      value: "documents",
+      label: t("businessDocuments"),
+      icon: FileText,
+      group: t("admin"),
+      show: has("ops.manage"),
+    },
     { value: "team", label: t("team"), icon: UserCog, group: t("admin"), show: role === "sl_head" },
     { value: "help", label: t("help"), icon: LifeBuoy, group: t("admin"), show: true },
   ].filter((n) => n.show);
@@ -290,6 +307,8 @@ export function OperationsPortal({ role, email }: { role: string; email: string 
           {section === "shipments" && <Shipments dash={dash} t={t} run={run} />}
           {section === "expenses" && <Expenses t={t} run={run} />}
           {section === "remuneration" && <Remuneration owner={role === "owner"} run={run} />}
+          {section === "payments" && <PartnerSettlements mode="partner" />}
+          {section === "documents" && <BusinessDocuments owner={role === "owner"} />}
           {section === "team" && <TeamManager scope="head" />}
           {section === "help" && <OpsHelp />}
         </>

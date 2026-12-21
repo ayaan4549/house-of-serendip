@@ -103,6 +103,11 @@ const W = {
   earned: ["Earned", "ඉපැයූ", "சம்பாதித்தது"],
   settlements: ["Settlements", "පියවීම්", "தீர்வுகள்"],
   paid: ["Paid", "ගෙවා ඇත", "செலுத்தப்பட்டது"],
+  // Pending native-speaker review.
+  payments: ["Payments received (LKR)", "ලැබුණු ගෙවීම් (රු.)", "பெறப்பட்ட கொடுப்பனவுகள் (ரூ.)"],
+  paidOn: ["Date", "දිනය", "தேதி"],
+  amount: ["Amount", "මුදල", "தொகை"],
+  reference: ["Reference", "යොමුව", "குறிப்பு"],
   nothingYet: ["Nothing yet.", "තවම කිසිවක් නැත.", "இன்னும் எதுவும் இல்லை."],
   send: ["Send", "යවන්න", "அனுப்புக"],
   you: ["You", "ඔබ", "நீங்கள்"],
@@ -142,6 +147,12 @@ const STATUS: Record<string, [string, string, string]> = {
   pending: ["Pending", "රැඳී ඇත", "நிலுவையில்"],
   verified: ["Verified", "තහවුරු කළා", "சரிபார்க்கப்பட்டது"],
   suspended: ["Suspended", "අත්හිටුවා ඇත", "இடைநிறுத்தப்பட்டது"],
+  // Pending native-speaker review.
+  remitted: [
+    "Being paid through our Sri Lanka partner",
+    "අපගේ ශ්‍රී ලංකා හවුල්කරු හරහා ගෙවමින් පවතී",
+    "எங்கள் இலங்கை கூட்டாளர் மூலம் செலுத்தப்படுகிறது",
+  ],
 };
 export const statusText = (lang: ArtisanLocale, s: string) => STATUS[s]?.[index[lang]] ?? s;
 

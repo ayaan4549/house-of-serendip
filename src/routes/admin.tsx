@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Mail,
   Package,
+  Handshake,
   ScrollText,
   Settings,
   ShoppingCart,
@@ -22,6 +23,9 @@ import { ContentEditor } from "@/modules/admin/ContentEditor";
 import { CatalogueManager } from "@/modules/admin/CatalogueManager";
 import { SystemPanel } from "@/modules/admin/SystemPanel";
 import { LaunchControls } from "@/modules/admin/LaunchControls";
+import { DeliverySettings } from "@/modules/admin/DeliverySettings";
+import { PartnerSettlements } from "@/modules/finance/PartnerSettlements";
+import { BusinessDocuments, PartnerRecord } from "@/modules/finance/PartnerDocuments";
 import { SuppliersManager } from "@/modules/admin/SuppliersManager";
 import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
@@ -129,6 +133,13 @@ function AdminShell({ user }: { user: SessionUser }) {
         show: can(user, "finance"),
       },
       {
+        value: "partner",
+        label: "Sri Lankan partner & documents",
+        icon: Handshake,
+        group: "Finance",
+        show: owner || can(user, "finance"),
+      },
+      {
         value: "content",
         label: "Website content",
         icon: FileText,
@@ -199,7 +210,18 @@ function AdminShell({ user }: { user: SessionUser }) {
       {section === "orders" && <OrdersManager />}
       {section === "operations" && <OperationsManager />}
       {section === "lifecycle" && <SriLankaOversight owner={false} lifecycleOnly />}
-      {section === "finance" && <FinanceManager />}
+      {section === "finance" && (
+        <div className="space-y-8">
+          <FinanceManager />
+          <PartnerSettlements mode="uk" />
+        </div>
+      )}
+      {section === "partner" && (
+        <div className="space-y-6">
+          <PartnerRecord owner={owner} />
+          <BusinessDocuments owner={owner} />
+        </div>
+      )}
       {section === "content" && <ContentEditor />}
       {section === "email" && <EmailSettings canEdit={owner} />}
       {section === "team" && <TeamManager />}
@@ -207,6 +229,7 @@ function AdminShell({ user }: { user: SessionUser }) {
       {section === "system" && (
         <div className="space-y-6">
           <LaunchControls />
+          <DeliverySettings />
           <SystemPanel />
         </div>
       )}

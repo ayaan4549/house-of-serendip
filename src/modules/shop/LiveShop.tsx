@@ -204,21 +204,49 @@ export function LiveBasketPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-right text-lg">
-            Total {gbp(quote.totalMinor)}
-            {quote.channel === "wholesale" ? " (trade prices)" : ""}
-          </p>
-          <p className="text-right text-xs text-muted-foreground">
-            No VAT is charged. Delivery is confirmed with you before payment.
-          </p>
+          <OrderTotals quote={quote} />
           <div className="mt-6 text-right">
             <Link to="/checkout">
-              <Button disabled={quote.lines.some((l) => !l.ok)}>Continue to checkout</Button>
+              <Button disabled={!!quote.blocker}>Continue to checkout</Button>
             </Link>
           </div>
         </>
       )}
     </main>
+  );
+}
+
+/** Goods, delivery and the full total, shown before the order is placed. Calculated by the server. */
+function OrderTotals({ quote }: { quote: Awaited<ReturnType<typeof quoteMyBasket>> }) {
+  const row = "flex justify-between gap-4";
+  return (
+    <div className="ml-auto mt-4 max-w-sm space-y-1 text-sm">
+      <p className={row}>
+        <span>Items{quote.channel === "wholesale" ? " (trade prices)" : ""}</span>
+        <span>{gbp(quote.goodsMinor)}</span>
+      </p>
+      <p className={row}>
+        <span>Delivery{quote.delivery.ok ? ` · ${quote.delivery.band}` : ""}</span>
+        <span>{quote.delivery.ok ? gbp(quote.delivery.priceMinor) : "—"}</span>
+      </p>
+      <p className={`${row} border-t pt-1 text-lg`}>
+        <span>Total to pay</span>
+        <strong>{gbp(quote.totalMinor)}</strong>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        No VAT is charged. Delivery to England, Scotland and Wales.
+      </p>
+      {quote.minimum && (
+        <p className="text-xs text-muted-foreground">
+          Minimum trade order {gbp(quote.minimum.requiredMinor)} ({quote.minimum.basis}).
+        </p>
+      )}
+      {quote.blocker && (
+        <p role="alert" className="text-sm text-destructive">
+          {quote.blocker}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -397,10 +425,10 @@ export function LiveCheckoutPage() {
             </p>
           )}
           {quote && (
-            <p className="mt-4">
-              {quote.lines.length} item(s) · <strong>{gbp(quote.totalMinor)}</strong>
-              {quote.channel === "wholesale" ? " (trade prices)" : ""}
-            </p>
+            <div className="mt-4">
+              <p>{quote.lines.length} item(s)</p>
+              <OrderTotals quote={quote} />
+            </div>
           )}
           <VerifyEmailBanner />
           <h2 className="mt-6 text-lg font-medium">Delivery address (UK)</h2>
@@ -428,7 +456,7 @@ export function LiveCheckoutPage() {
           )}
           <Button
             className="mt-6 w-full"
-            disabled={!launchOpen || !addressId || !quote || quote.lines.some((l) => !l.ok)}
+            disabled={!launchOpen || !addressId || !quote || !!quote.blocker}
             onClick={async () => {
               setMsg(null);
               try {

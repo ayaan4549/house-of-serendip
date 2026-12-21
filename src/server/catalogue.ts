@@ -234,6 +234,10 @@ type ProductRow = {
   colours: string | null;
   variant_id: string;
   sku: string;
+  weight_g: number | null;
+  length_mm: number | null;
+  width_mm: number | null;
+  height_mm: number | null;
   retail_minor: string | null;
   wholesale_minor: string | null;
   available: string | null;
@@ -242,7 +246,7 @@ type ProductRow = {
 
 const PRODUCT_SQL = `
   SELECT p.id, p.slug, p.status, p.mode, p.featured, p.unique_item, p.updated_at, c.slug AS collection_slug, ap.public_slug AS maker_slug, p.artisan_id,
-         ap.display_name AS artisan_name, ap.brand_name, ap.attribution_consent_at, po.status AS supplier_status, t.title, t.description, pd.short_text, pd.variation, pd.materials, pd.dimensions, pd.colours, v.id AS variant_id, v.sku,
+         ap.display_name AS artisan_name, ap.brand_name, ap.attribution_consent_at, po.status AS supplier_status, t.title, t.description, pd.short_text, pd.variation, pd.materials, pd.dimensions, pd.colours, v.id AS variant_id, v.sku, v.weight_g, v.length_mm, v.width_mm, v.height_mm,
          (SELECT pr.amount_minor FROM prices pr JOIN price_lists pl ON pl.id = pr.price_list_id AND pl.channel = 'retail'
            WHERE pr.variant_id = v.id AND pr.status = 'approved' AND pr.min_quantity = 1 AND pr.valid_from <= UTC_TIMESTAMP(6)
              AND (pr.valid_until IS NULL OR pr.valid_until > UTC_TIMESTAMP(6)) ORDER BY pr.valid_from DESC LIMIT 1) AS retail_minor,
@@ -405,6 +409,13 @@ export type AdminProduct = {
   featured: boolean;
   unique: boolean;
   sku: string;
+  /** Packed for delivery: grams and centimetres. Null until entered. */
+  parcel: {
+    weightG: number | null;
+    lengthCm: number | null;
+    widthCm: number | null;
+    heightCm: number | null;
+  };
   retailMinor: number | null;
   wholesaleMinor: number | null;
   available: number;
@@ -433,6 +444,12 @@ export async function adminCatalogue() {
     featured: !!r.featured,
     unique: !!r.unique_item,
     sku: r.sku,
+    parcel: {
+      weightG: r.weight_g === null ? null : Number(r.weight_g),
+      lengthCm: r.length_mm === null ? null : Number(r.length_mm) / 10,
+      widthCm: r.width_mm === null ? null : Number(r.width_mm) / 10,
+      heightCm: r.height_mm === null ? null : Number(r.height_mm) / 10,
+    },
     retailMinor: r.retail_minor === null ? null : Number(r.retail_minor),
     wholesaleMinor: r.wholesale_minor === null ? null : Number(r.wholesale_minor),
     available: Number(r.available ?? 0),
@@ -468,6 +485,8 @@ export type ProductInput = {
   artisanId: string;
   featured: boolean;
   unique: boolean;
+  /** Packed weight (g) and size (cm) for delivery charges; 0 means not entered. */
+  parcel?: { weightG: number; lengthCm: number; widthCm: number; heightCm: number } | undefined;
 };
 
 const text = (v: unknown, name: string, max: number, required = true): string => {
@@ -533,6 +552,28 @@ export async function saveProduct(user: User, input: ProductInput): Promise<stri
       await d.exec(
         "INSERT INTO variants (id, artisan_id, product_id, sku, attributes) VALUES (?,?,?,?, '{}')",
         [randomUUID(), input.artisanId, productId, skuFor(slug)],
+      );
+    }
+    if (input.parcel) {
+      const pc = input.parcel;
+      const ok = (v: number, max: number) => Number.isFinite(v) && v >= 0 && v <= max;
+      if (
+        !ok(pc.weightG, 1_000_000) ||
+        !ok(pc.lengthCm, 1000) ||
+        !ok(pc.widthCm, 1000) ||
+        !ok(pc.heightCm, 1000)
+      )
+        fail("Check the packed weight (grams) and size (centimetres).");
+      const mm = (cm: number) => (cm > 0 ? Math.round(cm * 10) : null);
+      await d.exec(
+        "UPDATE variants SET weight_g = ?, length_mm = ?, width_mm = ?, height_mm = ? WHERE id = (SELECT id FROM (SELECT v2.id FROM variants v2 WHERE v2.product_id = ? ORDER BY v2.created_at LIMIT 1) x)",
+        [
+          pc.weightG > 0 ? Math.round(pc.weightG) : null,
+          mm(pc.lengthCm),
+          mm(pc.widthCm),
+          mm(pc.heightCm),
+          productId,
+        ],
       );
     }
     await d.exec(

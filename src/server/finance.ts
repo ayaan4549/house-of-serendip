@@ -223,6 +223,14 @@ export async function recordSettlementPayment(
     );
     if (!b) fail("Settlement not found.");
     if (b!.status !== "approved") fail("Approve the settlement before recording payment.");
+    const [inRemittance] = await d.rows<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM partner_remittance_items WHERE item_type = 'settlement' AND item_id = ?",
+      [batchId],
+    );
+    if (Number(inRemittance?.n))
+      fail(
+        "This settlement is being paid through the Sri Lankan partner. It is marked paid only when the partner's payment to the artisan has been checked.",
+      );
     const total = Number(b!.total ?? 0);
     if (total <= 0) fail("This settlement has nothing to pay.");
     await d.exec(

@@ -165,6 +165,13 @@ function ProductEditor({
     featured: product?.featured ?? false,
     unique: product?.unique ?? false,
   });
+  const pv = (v: number | null | undefined) => (v ? String(v) : "");
+  const [parcel, setParcel] = useState({
+    weightG: pv(product?.parcel.weightG),
+    lengthCm: pv(product?.parcel.lengthCm),
+    widthCm: pv(product?.parcel.widthCm),
+    heightCm: pv(product?.parcel.heightCm),
+  });
   const [retail, setRetail] = useState(
     product?.retailMinor ? (product.retailMinor / 100).toFixed(2) : "",
   );
@@ -199,6 +206,12 @@ function ProductEditor({
               .split(",")
               .map((m) => m.trim())
               .filter(Boolean),
+            parcel: {
+              weightG: Number(parcel.weightG) || 0,
+              lengthCm: Number(parcel.lengthCm) || 0,
+              widthCm: Number(parcel.widthCm) || 0,
+              heightCm: Number(parcel.heightCm) || 0,
+            },
           },
         }),
       "Saved.",
@@ -269,6 +282,36 @@ function ProductEditor({
           <Label htmlFor="dim">Dimensions</Label>
           <Input id="dim" value={form.dimensions} onChange={set("dimensions")} />
         </div>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm font-medium">Packed for delivery</legend>
+          <p className="text-xs text-muted-foreground">
+            Weight and size of the piece once packed. Used to work out the delivery charge; a piece
+            without these cannot be ordered online.
+          </p>
+          <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {(
+              [
+                ["weightG", "Weight (g)"],
+                ["lengthCm", "Length (cm)"],
+                ["widthCm", "Width (cm)"],
+                ["heightCm", "Height (cm)"],
+              ] as const
+            ).map(([k, label]) => (
+              <div key={k}>
+                <Label htmlFor={`parcel-${k}`}>{label}</Label>
+                <Input
+                  id={`parcel-${k}`}
+                  type="number"
+                  min={0}
+                  step={k === "weightG" ? 1 : 0.1}
+                  inputMode="decimal"
+                  value={parcel[k]}
+                  onChange={(e) => setParcel({ ...parcel, [k]: e.target.value })}
+                />
+              </div>
+            ))}
+          </div>
+        </fieldset>
         <div>
           <Label htmlFor="col">Colours</Label>
           <Input id="col" value={form.colours} onChange={set("colours")} />

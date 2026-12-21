@@ -1,5 +1,7 @@
 // Printable artisan statement: products, stock, Sri Lanka collections, sales, earnings, settlements and
 // balance. The same view for the artisan and for operations staff. No retail prices, costs or margins.
+import { Letterhead } from "@/components/Letterhead";
+import { statusText, supplierText } from "./supplier-copy";
 import type { getSupplierDashboard } from "@/server/api";
 
 type Data = Awaited<ReturnType<typeof getSupplierDashboard>>;
@@ -73,22 +75,18 @@ export function StatementView({
   const td = "border-b py-1 pr-3";
   return (
     <article className="mx-auto max-w-4xl bg-white p-6 text-sm text-black print:p-0">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <img src="/logo-mark-96.png" alt="" width={48} height={48} className="mb-2 rounded-sm" />
-          <h1 className="font-serif text-2xl">{t("title")}</h1>
-          <p className="text-base">{name}</p>
-          <p className="text-xs">
-            {t("printed")}: {new Date().toLocaleDateString("en-GB")}
-          </p>
-        </div>
+      <Letterhead title={t("title")} sriLanka>
         <button
           onClick={() => window.print()}
           className="rounded border px-4 py-2 text-base print:hidden"
         >
           {t("print")}
         </button>
-      </div>
+      </Letterhead>
+      <p className="text-base">{name}</p>
+      <p className="text-xs">
+        {t("printed")}: {new Date().toLocaleDateString("en-GB")}
+      </p>
       <p className="mt-2 text-xs">{t("note")}</p>
 
       <h2 className="mt-6 text-lg font-semibold">{t("products")}</h2>
@@ -190,7 +188,7 @@ export function StatementView({
                 <td className={td}>
                   {s.periodStart?.slice(0, 10)} – {s.periodEnd?.slice(0, 10)}
                 </td>
-                <td className={td}>{s.status}</td>
+                <td className={td}>{statusText(lang, s.status)}</td>
                 <td className={td}>{money(s.paidMinor, s.currency)}</td>
               </tr>
             ))}
@@ -198,6 +196,30 @@ export function StatementView({
         </table>
       ) : (
         <p>{t("none")}</p>
+      )}
+
+      {data.payouts.length > 0 && (
+        <>
+          <h2 className="mt-6 text-lg font-semibold">{supplierText(lang)("payments")}</h2>
+          <table className="mt-2 w-full">
+            <thead>
+              <tr>
+                <th className={th}>{supplierText(lang)("paidOn")}</th>
+                <th className={th}>{supplierText(lang)("amount")}</th>
+                <th className={th}>{supplierText(lang)("reference")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.payouts.map((p) => (
+                <tr key={p.reference + p.paidOn}>
+                  <td className={td}>{p.paidOn}</td>
+                  <td className={td}>{money(p.amountLkrMinor, "LKR")}</td>
+                  <td className={td}>{p.reference}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
 
       <h2 className="mt-6 text-lg font-semibold">{t("balance")}</h2>
