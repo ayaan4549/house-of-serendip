@@ -240,6 +240,26 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 - The stock journey moved from 3 dispatched to 11 available with nothing double-counted, and UK availability did not change until the UK inspection: passed.
 - Still to do by hand: TEST artisan activation and NIC sign-in. These need a password to be typed, which the owner does. These add to the existing notices for application, product, agreement, settlement, payment and message events.
 
+## Launch controls and policies (21 Dec 2026)
+
+- Separate launch switches: artisan registration, customer registration, wholesale applications, retail ordering, wholesale ordering and online payments. All are off. The server enforces them, not only the pages. Online payments cannot be turned on until a provider is connected under a separate approval.
+- Production deployment was approved by the owner. It goes live once `development/phase-1` is moved to the launch-control commit.
+- Five policy drafts (privacy, terms, delivery, returns, cookies) were updated with confirmed business details. They include Sinhala and Tamil artisan summaries, pending native-speaker review. The drafts are in the Claude Doc "House of Serendip business policies (draft for review)". None is published.
+- Still pending:
+  - incorporation of House of Serendip UK Ltd;
+  - ICO fee assessment and registration;
+  - VAT status;
+  - the Sri Lanka partner's name and signed agreement, including data terms;
+  - courier and delivery charges;
+  - final wholesale terms, including whether the £150 minimum excludes delivery and VAT, and the damage-reporting period;
+  - Stripe;
+  - professional and native-speaker review;
+  - publication approval;
+  - a live test of assisted recovery with a second approver.
+- Must be built before ordering opens:
+  - checkout must calculate and show the delivery charge, which is £0 today;
+  - checkout must enforce the £150 trade minimum.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.
