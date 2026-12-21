@@ -56,8 +56,14 @@ export async function addFxRate(
 ): Promise<void> {
   requireOps(user, ["owner", "staff", "finance"]);
   if (!CURRENCIES.includes(source) || source === "GBP") fail("Choose a currency other than GBP.");
-  if (!/^\d+(\.\d{1,12})?$/.test(rate) || Number(rate) <= 0)
-    fail("Enter the rate as GBP per 1 unit, e.g. 0.0026.");
+  // Entered the way rates are quoted: how many units of the currency buy £1 (e.g. 385 LKR).
+  if (!/^\d+(\.\d{1,8})?$/.test(rate) || Number(rate) <= 0)
+    fail(`Enter how many ${source} equal £1, e.g. ${source === "LKR" ? "385" : "1.27"}.`);
+  const perGbp = Number(rate);
+  const [lo, hi] = FX_SANE[source] ?? [0, Infinity];
+  if (perGbp < lo || perGbp > hi)
+    fail(`${perGbp} ${source} to £1 looks wrong. Enter how many ${source} equal £1.`);
+  const gbpPerUnit = (1 / perGbp).toFixed(12);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveAt)) fail("Enter the date of the rate.");
   await tx(async (d) => {
     await d.exec(
@@ -65,9 +71,10 @@ export async function addFxRate(
       [
         randomUUID(),
         source,
-        rate,
+        gbpPerUnit,
         (note || "Recorded manually").slice(0, 180),
-        `${effectiveAt} 00:00:00`,
+        // Same-day corrections take effect from the moment they are entered.
+        `${effectiveAt} ${new Date().toISOString().slice(11, 19)}`,
       ],
     );
     await audit(d, user.id, user.organisationId, "fx.add", "fx_rate", null, "success", {
@@ -77,6 +84,9 @@ export async function addFxRate(
     });
   });
 }
+/** Plausible "units per £1" ranges; anything outside is almost certainly a typo or a reversed rate. */
+const FX_SANE: Record<string, [number, number]> = { LKR: [50, 2000], USD: [0.5, 3], EUR: [0.5, 3] };
+
 async function fxFor(
   d: Db,
   currency: string,
@@ -87,6 +97,12 @@ async function fxFor(
     "SELECT id, rate FROM fx_rate_snapshots WHERE source_currency = ? AND target_currency = 'GBP' AND effective_at <= ? ORDER BY effective_at DESC LIMIT 1",
     [currency, onDate ?? new Date()],
   );
+  if (r) {
+    const [lo, hi] = FX_SANE[currency] ?? [0, Infinity];
+    const perGbp = 1 / Number(r.rate);
+    if (!(perGbp >= lo && perGbp <= hi))
+      fail(`The latest ${currency} exchange rate looks wrong. Add a corrected rate (how many ${currency} equal £1).`);
+  }
   return r
     ? { id: r.id, rate: Number(r.rate) }
     : fail(`Add a ${currency}→GBP exchange rate first.`);
@@ -194,6 +210,17 @@ export async function setImportStatus(user: User, importId: string, status: stri
   requireOps(user, ["owner", "staff", "warehouse"]);
   if (!IMPORT_FLOW.includes(status)) fail("Unknown status.");
   await tx(async (d) => {
+    if (status !== "draft") {
+      const [n] = await d.rows<{ n: number }>("SELECT COUNT(*) AS n FROM import_shipment_lines WHERE import_id = ?", [importId]);
+      if (!Number(n?.n)) fail("Add at least one product to the shipment first.");
+    }
+    if (["received", "reconciled"].includes(status)) {
+      const [o] = await d.rows<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM import_shipment_lines l WHERE l.import_id = ? AND l.declared_quantity > COALESCE((SELECT SUM(r.received_quantity + r.missing_quantity) FROM goods_receipt_lines r WHERE r.shipment_line_id = l.id), 0)",
+        [importId],
+      );
+      if (Number(o?.n)) fail("Record the goods under “Receive goods” first; the status then updates itself.");
+    }
     const r = await d.exec(
       `UPDATE import_shipments SET status = ?, departure_at = IF(? = 'dispatched' AND departure_at IS NULL, UTC_TIMESTAMP(6), departure_at) WHERE id = ?`,
       [status, status, importId],

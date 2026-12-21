@@ -720,7 +720,7 @@ function Fx({ ops, run }: { ops: Ops; run: Run }) {
   });
   return (
     <section>
-      <h3 className="text-lg font-medium">Exchange rates (to GBP)</h3>
+      <h3 className="text-lg font-medium">Exchange rates (how much £1 buys)</h3>
       <div className="mt-2 flex flex-wrap gap-2">
         <select
           aria-label="Currency"
@@ -734,7 +734,7 @@ function Fx({ ops, run }: { ops: Ops; run: Run }) {
         </select>
         <Input
           className="w-40"
-          placeholder="GBP per 1 unit"
+          placeholder={`${f.currency} per £1`}
           aria-label="Rate"
           value={f.rate}
           onChange={(e) => setF({ ...f, rate: e.target.value })}
@@ -764,7 +764,7 @@ function Fx({ ops, run }: { ops: Ops; run: Run }) {
       <ul className="mt-2 text-xs text-muted-foreground">
         {ops.fx.map((r, i) => (
           <li key={i}>
-            {r.currency}→GBP {r.rate} from {r.effectiveAt.slice(0, 10)} ({r.source})
+            £1 = {(1 / Number(r.rate)).toLocaleString("en-GB", { maximumFractionDigits: 4 })} {r.currency} from {r.effectiveAt.slice(0, 10)} ({r.source})
           </li>
         ))}
       </ul>
