@@ -2,11 +2,14 @@
 
 Nothing in this document has been carried out on production. Each step needs the owner's release approval.
 
-**Production status (checked 21 Dec 2026):**
-- houseofserendip.com still runs the showcase from `development/phase-1`, with **no database**.
-- **0 of 12** database updates have been applied to production.
-- Staging (moral-lemonchiffon-crow-01.hostingersite.com) has all 12 installed. It keeps every TEST record (supplier, products, shipments, TEST artisan) separately in its own database.
-Genuine payments stay disabled throughout: the platform has no payment integration, and orders are placed "awaiting payment".
+**Released 21 Dec 2026, 14:36 (commit 4ddd927, owner-approved):**
+- houseofserendip.com runs `development/phase-1` = `integration/live-platform` at 4ddd927.
+- A new, empty production database (`u712135987_hos_live`) has **12 of 12** updates installed and contains only the account roles, the owner account and the seven empty collections. No staging records were transferred.
+- Production settings in Hostinger: `DATABASE_URL`, `HOS_APP_SECRET`, `RESEND_API_KEY` (production key) and `HOS_PUBLIC_DISCOVERY=true`. `HOS_SETUP_CODE` was removed after setup, and `/setup` reports that setup is complete.
+- Resend sending is on, and the test email to info@houseofserendip.com was sent at 14:46.
+- The launch lock is active: registration, trade applications, supplier registration and ordering stay closed until the policies and trading information are published. There is no payment integration.
+- Search engines may list the public pages; private pages are disallowed in robots.txt.
+- Staging (moral-lemonchiffon-crow-01.hostingersite.com) keeps its own database and all TEST records, for future development.
 
 ## 1. What changes
 
