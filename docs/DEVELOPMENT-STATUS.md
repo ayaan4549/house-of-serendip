@@ -227,7 +227,18 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 - **Artisan workspace** (`/artisan`) has 11 sections: Overview, Profile, Products (with photos), Stock, Shipments, Sales, Earnings, Settlements, Agreements, Messages and Help.
   - The overview shows the public reference (HS-XXXXXXXX, never the NIC), verification, agreement status, product counts, stock in Sri Lanka, in transit and in the UK, units sold, outstanding earnings, approved settlements, payments received, a sales chart and recent notices. All of this is in English, Sinhala and Tamil.
   - Email-based artisans can add their NIC from their profile; NIC sign-in starts after operations verify their identity. NIC sign-in now always requires a verified identity.
-- **New in-app notices**: goods received in Sri Lanka, shipment dispatched, goods arrived in the UK, and password changed. These add to the existing notices for application, product, agreement, settlement, payment and message events.
+- **New in-app notices**: goods received in Sri Lanka, shipment dispatched, goods arrived in the UK, and password changed.
+
+**Staging check, 21 Dec 2026 (update 012 installed, all data labelled TEST):**
+
+- Assisted registration without email: passed.
+- The same NIC was refused when entered in the old format: passed.
+- NIC shown masked: passed.
+- Identity verified, consent recorded, activation code issued and application sent to the UK: passed.
+- Collection centre created with contact, hours and instructions: passed.
+- Shipment TEST-LK-2027-01 went through collection, inspection, allocation, dispatch, UK landed-cost approval, UK receipt and UK inspection: passed.
+- The stock journey moved from 3 dispatched to 11 available with nothing double-counted, and UK availability did not change until the UK inspection: passed.
+- Still to do by hand: TEST artisan activation and NIC sign-in. These need a password to be typed, which the owner does. These add to the existing notices for application, product, agreement, settlement, payment and message events.
 
 ## Release
 
