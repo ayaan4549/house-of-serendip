@@ -46,7 +46,7 @@ async function safely<T>(work: () => Promise<T>): Promise<T> {
       );
     }
     const friendly =
-      /^(Someone else|There is no draft|Text |Unknown content|Invalid request|Enter a valid|Use a password|An owner|That code|Refusing to migrate|Migration )/.test(
+      /^(Someone else|There is no draft|Text |Unknown content|Invalid request|Enter |Use a password|An owner|That code|Refusing to migrate|Migration |Please |Choose |Only the owner|This (confirmation|reset) link|The sender|Unknown (setting|template)|Upload a picture|Pictures must|Test email not sent)/.test(
         message,
       );
     console.error("[hos] server function failed:", error);
@@ -308,14 +308,32 @@ export const getPublicCatalogue = createServerFn({ method: "GET" }).handler(asyn
   const { BUILT_IN_CATALOGUE } = await import("@/modules/catalogue/catalogue-context");
   const { dbConfigured } = await import("./db");
   if (!dbConfigured()) return BUILT_IN_CATALOGUE;
+  // With a database attached the showcase is never shown: until collections are set up (or if the
+  // database is briefly unreachable) visitors see the collection structure with no products.
+  const structureOnly = {
+    source: "database" as const,
+    products: [],
+    makers: [],
+    collections: BUILT_IN_CATALOGUE.collections,
+  };
   try {
     const { publicCatalogue } = await import("./catalogue");
-    return (await publicCatalogue()) ?? BUILT_IN_CATALOGUE;
+    return (await publicCatalogue()) ?? structureOnly;
   } catch (error) {
-    console.error("[hos] catalogue fallback:", error);
-    return BUILT_IN_CATALOGUE;
+    console.error("[hos] catalogue unavailable:", error);
+    return structureOnly;
   }
 });
+
+export const createStandardCollections = createServerFn({ method: "POST" }).handler(async () =>
+  catalogueSafely(async () => {
+    sameOrigin();
+    const { requireRole } = await import("./auth");
+    const user = requireRole(await currentUser(), ["owner"]);
+    const { createCollections } = await import("./catalogue");
+    return createCollections(user);
+  }),
+);
 
 export const getAdminCatalogue = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => {
@@ -532,6 +550,7 @@ export const registerSupplierAccount = createServerFn({ method: "POST" })
       sameOrigin();
       const { registerSupplier } = await import("./suppliers");
       await registerSupplier(data.email, data.password, data.profile);
+      await (await import("./notifications")).accountCreated(data.email, "supplier");
       // Sign the new supplier straight in (suppliers do not need an authenticator app).
       const { login, SESSION_COOKIE } = await import("./auth");
       const { token } = await login(
@@ -573,7 +592,14 @@ export const submitSupplierApplication = createServerFn({ method: "POST" }).hand
   catalogueSafely(async () => {
     sameOrigin();
     const { submitApplication } = await import("./suppliers");
-    await submitApplication(await signedIn());
+    const user = await signedIn();
+    const { requireVerifiedEmail } = await import("./email");
+    const { db } = await import("./db");
+    await requireVerifiedEmail(db(), user.id);
+    await submitApplication(user);
+    await (
+      await import("./notifications")
+    ).supplierApplicationSubmitted(user.organisationName, user.organisationId);
     return true;
   }),
 );
@@ -621,7 +647,10 @@ export const submitSupplierProduct = createServerFn({ method: "POST" })
     catalogueSafely(async () => {
       sameOrigin();
       const { submitProduct } = await import("./suppliers");
-      return submitProduct(await signedIn(), data);
+      const user = await signedIn();
+      const result = await submitProduct(user, data);
+      await (await import("./notifications")).productSubmitted(user.organisationName, data.title);
+      return result;
     }),
   );
 
@@ -704,6 +733,7 @@ export const decideSupplierAccount = createServerFn({ method: "POST" })
       sameOrigin();
       const { decideSupplier } = await import("./suppliers");
       await decideSupplier(await staff(), data.id, data.decision, data.reason);
+      await (await import("./notifications")).supplierDecided(data.id, data.decision, data.reason);
       return true;
     }),
   );
@@ -743,6 +773,9 @@ export const decideSupplierSubmission = createServerFn({ method: "POST" })
       sameOrigin();
       const { decideSubmission } = await import("./suppliers");
       await decideSubmission(await staff(), data.id, data.decision, data.reason, data.agreedMinor);
+      await (
+        await import("./notifications")
+      ).submissionDecided(data.id, data.decision, data.reason);
       return true;
     }),
   );
@@ -948,6 +981,9 @@ export const registerCustomerAccount = createServerFn({ method: "POST" })
       await (
         await import("./orders")
       ).registerCustomer(data.kind, data.email, data.password, data.name, data.business);
+      await (
+        await import("./notifications")
+      ).accountCreated(data.email, data.kind === "wholesale" ? "trade" : "customer", data.business);
       const { login, SESSION_COOKIE } = await import("./auth");
       const { token } = await login(
         data.email,
@@ -991,13 +1027,21 @@ export const placeMyOrder = createServerFn({ method: "POST" })
     ((o) => ({ lines: basketLines(o), addressId: str(o, "addressId", 36) }))(obj(d)),
   )
   .handler(async ({ data }) =>
-    runAction(data, async (u, d) => (await import("./orders")).placeOrder(u, d.lines, d.addressId)),
+    runAction(data, async (u, d) => {
+      const id = await (await import("./orders")).placeOrder(u, d.lines, d.addressId);
+      await (await import("./notifications")).orderPlaced(id);
+      return id;
+    }),
   );
 export const getMyAccount = createServerFn({ method: "GET" }).handler(async () =>
   catalogueSafely(async () => (await import("./orders")).myAccount(await signedIn())),
 );
 export const getAdminOrders = createServerFn({ method: "GET" }).handler(async () =>
-  catalogueSafely(async () => (await import("./orders")).adminOrders(await signedIn())),
+  catalogueSafely(async () => {
+    const user = await signedIn();
+    await (await import("./notifications")).expireDueOrders();
+    return (await import("./orders")).adminOrders(user);
+  }),
 );
 export const setAdminOrderStatus = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -1009,9 +1053,10 @@ export const setAdminOrderStatus = createServerFn({ method: "POST" })
     }))(obj(d)),
   )
   .handler(async ({ data }) =>
-    runAction(data, async (u, d) =>
-      (await import("./orders")).setOrderStatus(u, d.id, d.status, d.tracking, d.note),
-    ),
+    runAction(data, async (u, d) => {
+      await (await import("./orders")).setOrderStatus(u, d.id, d.status, d.tracking, d.note);
+      await (await import("./notifications")).orderStatusChanged(d.id, d.status);
+    }),
   );
 export const recordAdminReturn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
@@ -1032,9 +1077,10 @@ export const decideTrade = createServerFn({ method: "POST" })
     ((o) => ({ id: str(o, "id", 36), approve: o["approve"] === true }))(obj(d)),
   )
   .handler(async ({ data }) =>
-    runAction(data, async (u, d) =>
-      (await import("./orders")).decideTradeAccount(u, d.id, d.approve),
-    ),
+    runAction(data, async (u, d) => {
+      await (await import("./orders")).decideTradeAccount(u, d.id, d.approve);
+      await (await import("./notifications")).tradeDecided(d.id, d.approve);
+    }),
   );
 
 export const getFinance = createServerFn({ method: "GET" })
@@ -1090,14 +1136,111 @@ export const financeCreateSettlement = createServerFn({ method: "POST" })
 export const financeApproveSettlement = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => ((o) => ({ id: str(o, "id", 36) }))(obj(d)))
   .handler(async ({ data }) =>
-    runAction(data, async (u, d) => (await import("./finance")).approveSettlement(u, d.id)),
+    runAction(data, async (u, d) => {
+      await (await import("./finance")).approveSettlement(u, d.id);
+      await (await import("./notifications")).settlementChanged(d.id, "approved");
+    }),
   );
 export const financeRecordPayment = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     ((o) => ({ id: str(o, "id", 36), reference: str(o, "reference", 180) }))(obj(d)),
   )
   .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      await (await import("./finance")).recordSettlementPayment(u, d.id, d.reference);
+      await (await import("./notifications")).settlementChanged(d.id, "paid", d.reference);
+    }),
+  );
+
+// ---------------- Email, settings, verification and password reset ----------------
+export const getEmailAdmin = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const { requireRole } = await import("./auth");
+    requireRole(await currentUser(), ["owner", "staff"]);
+    return (await import("./email")).emailOverview();
+  }),
+);
+export const saveAppSettings = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (typeof v !== "string" || k.length > 60 || v.length > 500)
+        throw new Error("Invalid request");
+      out[k] = v;
+    }
+    return out;
+  })
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await import("./settings")).saveSettings(u, d)),
+  );
+export const saveEmailTemplate = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      key: str(o, "key", 60),
+      subject: str(o, "subject", 200),
+      body: str(o, "body", 20000),
+      reset: bool(o, "reset"),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
     runAction(data, async (u, d) =>
-      (await import("./finance")).recordSettlementPayment(u, d.id, d.reference),
+      (await import("./email")).saveTemplate(u, d.key, d.subject, d.body, d.reset),
     ),
+  );
+export const sendTestEmail = createServerFn({ method: "POST" }).handler(async () =>
+  runAction({}, async (u) => (await import("./email")).sendTestEmail(u)),
+);
+export const getReservationHours = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () =>
+    Number((await (await import("./settings")).getSettings())["orders.reservationHours"]),
+  ),
+);
+export const confirmMyEmail = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ token: str(obj(d), "token", 80) }))
+  .handler(async ({ data }) =>
+    safely(async () => {
+      sameOrigin();
+      await (await import("./email")).confirmEmail(data.token);
+      return true;
+    }),
+  );
+export const resendVerification = createServerFn({ method: "POST" }).handler(async () =>
+  runAction({}, async (u) => {
+    const { sendVerification } = await import("./email");
+    await sendVerification(u.id);
+    return "If your address is not yet confirmed, we have sent a new link.";
+  }),
+);
+export const getMyEmailStatus = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const u = await signedIn();
+    const { isEmailVerified, emailReady } = await import("./email");
+    return { verified: await isEmailVerified(u.id), required: await emailReady() };
+  }),
+);
+export const requestPasswordReset = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ email: str(obj(d), "email", 254) }))
+  .handler(async ({ data }) =>
+    safely(async () => {
+      sameOrigin();
+      const { requestPasswordReset: request } = await import("./email");
+      // Same answer and roughly the same time whether or not the account exists.
+      const started = Date.now();
+      await request(data.email).catch((e) => console.error("[hos] reset request:", e));
+      const wait = 600 - (Date.now() - started);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      return true;
+    }),
+  );
+export const completePasswordReset = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ token: str(o, "token", 80), password: str(o, "password", 256) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    safely(async () => {
+      sameOrigin();
+      await (await import("./email")).resetPassword(data.token, data.password);
+      return true;
+    }),
   );

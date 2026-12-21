@@ -68,6 +68,49 @@ const slugify = (s: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 120);
 
+// ---------------- collection structure ----------------
+/** Creates any of the seven standard collections that are missing (structure only, no products). */
+async function ensureCollections(d: Db, platform: string): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  for (const c of COLLECTIONS as readonly Collection[]) {
+    const [existing] = await d.rows<{ id: string }>("SELECT id FROM collections WHERE slug = ?", [
+      c.slug,
+    ]);
+    if (existing) {
+      ids.set(c.id, existing.id);
+      continue;
+    }
+    const id = randomUUID();
+    const hero = await addBundledMedia(d, platform, c.image);
+    await d.exec(
+      "INSERT INTO collections (id, slug, sort_order, status, hero_id) VALUES (?,?,?,?,?)",
+      [id, c.slug, c.order, c.status, hero],
+    );
+    for (const [locale, t] of Object.entries(c.translations)) {
+      if (!t) continue;
+      await d.exec(
+        "INSERT INTO collection_translations (collection_id, locale, title, introduction, description, image_alt) VALUES (?,?,?,?,?,?)",
+        [id, locale, t.title, t.introduction, t.description, t.imageAlt ?? null],
+      );
+    }
+    ids.set(c.id, id);
+  }
+  return ids;
+}
+
+/** Owner action for a new database: sets up the seven collections without any demo products. */
+export async function createCollections(user: User): Promise<number> {
+  if (user.role !== "owner") fail("Only the owner can do this.");
+  const created = await tx(async (d) => {
+    const [n] = await d.rows<{ n: number }>("SELECT COUNT(*) AS n FROM collections");
+    await ensureCollections(d, await platformOrg(d));
+    const [m] = await d.rows<{ n: number }>("SELECT COUNT(*) AS n FROM collections");
+    return Number(m?.n) - Number(n?.n);
+  });
+  invalidateCatalogue();
+  return created;
+}
+
 // ---------------- one-time showcase import ----------------
 /** Copies the built-in showcase (7 collections, makers, products, images, prices) into the database as demo records. */
 export async function importShowcase(user: User): Promise<{ products: number }> {
@@ -96,23 +139,7 @@ export async function importShowcase(user: User): Promise<{ products: number }> 
       return org;
     };
     for (const m of MAKERS) await ensureMaker(m, m.id);
-    const collectionIds = new Map<string, string>();
-    for (const c of COLLECTIONS as readonly Collection[]) {
-      const id = randomUUID();
-      const hero = await addBundledMedia(d, platform, c.image);
-      await d.exec(
-        "INSERT INTO collections (id, slug, sort_order, status, hero_id) VALUES (?,?,?,?,?)",
-        [id, c.slug, c.order, c.status, hero],
-      );
-      for (const [locale, t] of Object.entries(c.translations)) {
-        if (!t) continue;
-        await d.exec(
-          "INSERT INTO collection_translations (collection_id, locale, title, introduction, description, image_alt) VALUES (?,?,?,?,?,?)",
-          [id, locale, t.title, t.introduction, t.description, t.imageAlt ?? null],
-        );
-      }
-      collectionIds.set(c.id, id);
-    }
+    const collectionIds = await ensureCollections(d, platform);
     for (const p of PRODUCTS) {
       const artisan = await ensureMaker(
         MAKERS.find((m) => m.id === p.makerId),
@@ -255,10 +282,10 @@ const materialsOf = (v: unknown): string[] => {
   }
 };
 
-/** Published catalogue for the storefront; null while no products have been imported. */
+/** Published catalogue for the storefront; null while the collections have not been set up. */
 export async function publicCatalogue(): Promise<PublicCatalogue | null> {
   if (cache && Date.now() - cache.at < 15_000) return cache.value;
-  const [count] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM products");
+  const [count] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM collections");
   if (!Number(count?.n)) {
     cache = { at: Date.now(), value: null };
     return null;
@@ -764,7 +791,14 @@ export async function addSiteImage(user: User, base64: string): Promise<string> 
   await tx(async (d) => {
     await d.exec(
       "INSERT INTO media_assets (id, organisation_id, storage_key, mime_type, sha256, byte_size, status) VALUES (?,?,?,?,?,?, 'approved')",
-      [id, user.organisationId, `db:${id}`, mime, createHash("sha256").update(bytes).digest("hex"), bytes.length],
+      [
+        id,
+        user.organisationId,
+        `db:${id}`,
+        mime,
+        createHash("sha256").update(bytes).digest("hex"),
+        bytes.length,
+      ],
     );
     await d.exec("INSERT INTO media_blobs (media_id, bytes) VALUES (?, ?)", [id, bytes]);
   });

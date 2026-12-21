@@ -6,7 +6,7 @@ export const PUBLIC_PATHS = [
   "/collections/woodcraft", "/collections/pottery-clay", "/collections/woven-home",
   "/collections/hand-painted-art",
 ] as const;
-export const SITE_DESCRIPTION = "House of Serendip is a Glasgow-based pre-launch showcase of Sri Lankan handmade craft, supporting artisans from every community and preparing UK and European retail and wholesale access. Products are illustrative; trading is not open.";
+export const SITE_DESCRIPTION = "House of Serendip brings handmade craft from artisans across Sri Lanka to homes and businesses in the UK, with retail and wholesale supplied from Glasgow, Scotland.";
 export function publicPath(path: string): boolean {
   return (PUBLIC_PATHS as readonly string[]).includes(path);
 }
@@ -28,14 +28,15 @@ export function sitemapXml(): string {
 }
 export function llmsText(): string {
   return "# House of Serendip\n\n> " + SITE_DESCRIPTION +
-    "\n\nThe business intends to centrally manage importing, consignment, distribution and retail/wholesale. Authentic suppliers and product availability are not yet verified. No orders, payments or real registrations are accepted. No institutional endorsement is claimed.\n\n## Public information\n" +
+    "\n\nHouse of Serendip, founded by Thuan Musafer and based in Glasgow, Scotland, centrally manages importing, consignment, distribution and retail/wholesale. Online payment is not yet available; orders are confirmed by email. Contact: info@houseofserendip.com. No institutional endorsement is claimed.\n\n## Public information\n" +
     PUBLIC_PATHS.map(p => "- [" + (p === "/" ? "Homepage" : p.slice(1).replaceAll("-", " ")) + "](" + SITE_ORIGIN + p + ")").join("\n") + "\n";
 }
 export const organizationSchema = {
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", "@id": SITE_ORIGIN + "/#organization", name: "House of Serendip",
-      url: SITE_ORIGIN, description: SITE_DESCRIPTION, founder: { "@type": "Person", name: "Thuan Musafer" },
+      url: SITE_ORIGIN, description: SITE_DESCRIPTION, email: "info@houseofserendip.com", founder: { "@type": "Person", name: "Thuan Musafer" },
+      address: { "@type": "PostalAddress", addressLocality: "Glasgow", addressRegion: "Scotland", addressCountry: "GB" },
       areaServed: [{ "@type": "Country", name: "United Kingdom" }, { "@type": "Place", name: "Europe" }] },
     { "@type": "WebSite", "@id": SITE_ORIGIN + "/#website", url: SITE_ORIGIN, name: "House of Serendip",
       description: SITE_DESCRIPTION, inLanguage: "en", publisher: { "@id": SITE_ORIGIN + "/#organization" } }

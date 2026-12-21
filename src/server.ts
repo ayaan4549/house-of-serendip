@@ -1,6 +1,13 @@
 import "./lib/error-capture";
 import { stagingActive, stagingGate, stagingHealth } from "./lib/staging-gate";
-import { discoveryEnabled, publicPath, robotsText, sitemapXml, llmsText, SITE_ORIGIN } from "./lib/discovery";
+import {
+  discoveryEnabled,
+  publicPath,
+  robotsText,
+  sitemapXml,
+  llmsText,
+  SITE_ORIGIN,
+} from "./lib/discovery";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
@@ -48,25 +55,54 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Keep staging pages out of search results and apply baseline response security even to errors.
 function withStagingHeaders(response: Response, discoverable = false): Response {
   const headers = new Headers(response.headers);
-  headers.set("X-Robots-Tag", discoverable && response.status === 200 ? "index, follow" : "noindex, nofollow");
+  headers.set(
+    "X-Robots-Tag",
+    discoverable && response.status === 200 ? "index, follow" : "noindex, nofollow",
+  );
   // Private staging responses must never be cached by shared proxies.
   if (stagingActive()) headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
+// Background job: release stock held by unpaid orders whose reservation period has ended.
+// Runs every 10 minutes in the long-lived Node process (also triggered when staff open Orders).
+let jobsStarted = false;
+function startBackgroundJobs(): void {
+  if (jobsStarted) return;
+  jobsStarted = true;
+  const run = () =>
+    import("./server/db")
+      .then(async ({ dbConfigured }) => {
+        if (!dbConfigured()) return;
+        const { expireDueOrders } = await import("./server/notifications");
+        await expireDueOrders();
+      })
+      .catch((e) => console.error("[hos] background job failed:", e));
+  const timer = setInterval(run, 10 * 60_000);
+  timer.unref?.();
+  setTimeout(run, 30_000).unref?.();
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    startBackgroundJobs();
     try {
       const url = new URL(request.url);
       // The staging gate is active only on deployments that set HOS_STAGING=1.
       if (stagingActive()) {
         const gate = stagingGate(request);
         if (gate) return withStagingHeaders(gate);
-        if (url.pathname === "/__hos-staging/health") return withStagingHeaders(await stagingHealth(request));
+        if (url.pathname === "/__hos-staging/health")
+          return withStagingHeaders(await stagingHealth(request));
       }
-      const enabled = !stagingActive() && discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
+      const enabled =
+        !stagingActive() && discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
       if (request.method === "GET" || request.method === "HEAD") {
         const resources: Record<string, [string, string]> = {
           "/robots.txt": [robotsText(enabled), "text/plain; charset=utf-8"],
@@ -78,34 +114,54 @@ export default {
           if (!enabled && url.pathname !== "/robots.txt") {
             return withStagingHeaders(new Response(null, { status: 404 }));
           }
-          return withStagingHeaders(new Response(request.method === "HEAD" ? null : body, {
-            headers: { "Content-Type": type, "Cache-Control": "no-store" },
-          }), enabled);
+          return withStagingHeaders(
+            new Response(request.method === "HEAD" ? null : body, {
+              headers: { "Content-Type": type, "Cache-Control": "no-store" },
+            }),
+            enabled,
+          );
         }
       }
       // Uploaded catalogue photos are stored in the database and served here.
       const media = /^\/media\/([0-9a-f-]{36})$/.exec(url.pathname);
       if (media && (request.method === "GET" || request.method === "HEAD")) {
         const { dbConfigured } = await import("./server/db");
-        const found = dbConfigured() ? await (await import("./server/catalogue")).mediaBytes(media[1]!) : null;
+        const found = dbConfigured()
+          ? await (await import("./server/catalogue")).mediaBytes(media[1]!)
+          : null;
         if (!found) return withStagingHeaders(new Response("Not found", { status: 404 }));
-        return withStagingHeaders(new Response(request.method === "HEAD" ? null : new Uint8Array(found.bytes), {
-          headers: { "Content-Type": found.mime, "Cache-Control": "public, max-age=86400", "Content-Length": String(found.bytes.length), "X-Content-Type-Options": "nosniff" },
-        }));
+        return withStagingHeaders(
+          new Response(request.method === "HEAD" ? null : new Uint8Array(found.bytes), {
+            headers: {
+              "Content-Type": found.mime,
+              "Cache-Control": "public, max-age=86400",
+              "Content-Length": String(found.bytes.length),
+              "X-Content-Type-Options": "nosniff",
+            },
+          }),
+        );
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
       if (enabled && url.pathname === "/" && !url.search && normalized.ok) {
-        normalized.headers.set("Link", `<${SITE_ORIGIN}/sitemap.xml>; rel="sitemap", <${SITE_ORIGIN}/llms.txt>; rel="alternate"; type="text/plain"`);
+        normalized.headers.set(
+          "Link",
+          `<${SITE_ORIGIN}/sitemap.xml>; rel="sitemap", <${SITE_ORIGIN}/llms.txt>; rel="alternate"; type="text/plain"`,
+        );
       }
-      return withStagingHeaders(normalized, enabled && publicPath(url.pathname) && !url.search && request.method === "GET");
+      return withStagingHeaders(
+        normalized,
+        enabled && publicPath(url.pathname) && !url.search && request.method === "GET",
+      );
     } catch (error) {
       console.error(error);
-      return withStagingHeaders(new Response(renderErrorPage(), {
-        status: 500,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      }));
+      return withStagingHeaders(
+        new Response(renderErrorPage(), {
+          status: 500,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      );
     }
   },
 };

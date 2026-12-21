@@ -11,6 +11,7 @@ import m006 from "../../docs/database/migrations/006_site_content_roles.up.sql?r
 import m007 from "../../docs/database/migrations/007_catalogue_media.up.sql?raw";
 import m008 from "../../docs/database/migrations/008_supplier_messages.up.sql?raw";
 import m009 from "../../docs/database/migrations/009_operations.up.sql?raw";
+import m010 from "../../docs/database/migrations/010_email_reservations.up.sql?raw";
 
 export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["001_identity", m001],
@@ -22,6 +23,7 @@ export const MIGRATIONS: ReadonlyArray<readonly [string, string]> = [
   ["007_catalogue_media", m007],
   ["008_supplier_messages", m008],
   ["009_operations", m009],
+  ["010_email_reservations", m010],
 ];
 
 /** Splits a migration file into statements; files contain no procedures or string semicolons. */

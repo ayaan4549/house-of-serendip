@@ -35,7 +35,7 @@ function Contact() {
         )}
         {copy.contactAddress && (
           <section>
-            <h2 className="text-xl">Address</h2>
+            <h2 className="text-xl">Where we are based</h2>
             <p className="whitespace-pre-line">{copy.contactAddress}</p>
           </section>
         )}

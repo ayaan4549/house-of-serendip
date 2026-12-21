@@ -3,7 +3,12 @@ import { allocate, priceForMarkup, pricing } from "@/server/operations";
 
 describe("landed cost allocation", () => {
   it("splits costs exactly to the penny, whatever the rounding", () => {
-    for (const [total, weights] of [[1000, [1, 1, 1]], [301, [2, 3, 5]], [99999, [7, 13, 17, 19]], [5, [100, 1]]] as const) {
+    for (const [total, weights] of [
+      [1000, [1, 1, 1]],
+      [301, [2, 3, 5]],
+      [99999, [7, 13, 17, 19]],
+      [5, [100, 1]],
+    ] as const) {
       const parts = allocate(total, [...weights]);
       expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
       expect(parts.every((p) => p >= 0)).toBe(true);

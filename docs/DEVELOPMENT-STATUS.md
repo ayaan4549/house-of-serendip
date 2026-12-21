@@ -113,6 +113,45 @@ How it behaves:
 - "Illustrative" wording now appears only beside showcase items.
 - The header basket counts the real basket, and the old demo admin tab has been removed.
 
+## Email, accounts and reservations (21 Dec 2026; needs database update 010)
+
+**Email through Resend.**
+- Sender and reply-to: info@houseofserendip.com. Hostinger keeps handling incoming mail.
+- Sender names: Orders, Accounts, Security, Artisan Support and Notifications.
+- Emails sent:
+  - email confirmation on registration
+  - password reset and password-changed notice
+  - order confirmation, payment received, dispatch with tracking, cancelled and expired
+  - trade account decision
+  - supplier registration, application decision, product decision, and monthly statement (approved or paid)
+  - staff notifications for new orders, supplier applications, product submissions and trade applications
+
+**How sending behaves.**
+- Nothing is sent until the owner ticks "Send emails through Resend" and `RESEND_API_KEY` is set in Hostinger.
+- Until then, every email is recorded as "skipped".
+- A failed email never undoes the order or approval that triggered it.
+- Limits: 95 emails a day, and at most 5 of the same email to one address per hour.
+
+**Super Admin → Email & settings** holds:
+- the settings, plus a "Send a test email" button
+- editable templates, with "Restore original"
+- delivery history (latest 200)
+- the hold period for unpaid orders
+
+**Email confirmation.** Once sending is on, customers must confirm their email before ordering, and suppliers before sending their application. A reset link also confirms the address.
+
+**Unpaid orders.**
+- Unpaid orders are released after the hold period (default 72 hours). The stock returns, and the customer gets an email.
+- The check runs every 10 minutes, and whenever staff open Orders.
+- Paid orders never expire.
+
+**Production catalogue.**
+- With a database attached, the site never shows the demo catalogue.
+- A new database shows the seven collections with "New pieces arriving soon".
+- Super Admin → System → "Set up the seven collections" creates the structure, with no products.
+
+**Business details now on the site.** House of Serendip, founder Thuan Musafer, Glasgow, Scotland, United Kingdom, info@houseofserendip.com. Company registration details remain pending.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

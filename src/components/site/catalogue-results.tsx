@@ -154,13 +154,21 @@ export function CatalogueResults({
         </div>
       ) : (
         <div className="my-8 border bg-card px-5 py-14 text-center">
-          <h3 className="text-3xl">{upcoming ? "Coming soon" : "No matching pieces"}</h3>
+          <h3 className="text-3xl">
+            {upcoming
+              ? "Coming soon"
+              : products.length
+                ? "No matching pieces"
+                : "New pieces arriving soon"}
+          </h3>
           <p className="mx-auto mt-3 max-w-lg text-muted-foreground">
             {upcoming
               ? "No verified artworks are available. Original pieces will appear here only once their details and provenance are confirmed."
-              : "Try a different search or material."}
+              : products.length
+                ? "Try a different search or material."
+                : "We are preparing our first handmade pieces from Sri Lankan artisans. Please check back soon."}
           </p>
-          {!upcoming && (
+          {!upcoming && products.length > 0 && (
             <button onClick={clear} className="mt-4 underline">
               Reset search and filters
             </button>

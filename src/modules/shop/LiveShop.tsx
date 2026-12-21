@@ -5,9 +5,11 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VerifyEmailBanner } from "./VerifyEmailBanner";
 import type { Product } from "@/data/products";
 import {
   getMyAccount,
+  getReservationHours,
   getSession,
   placeMyOrder,
   quoteMyBasket,
@@ -300,6 +302,14 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
         <Button type="submit" className="w-full">
           {mode === "in" ? "Sign in" : mode === "retail" ? "Create account" : "Apply"}
         </Button>
+        {mode === "in" && (
+          <a
+            href="/reset-password"
+            className="block text-center text-sm underline underline-offset-4"
+          >
+            Forgot your password?
+          </a>
+        )}
         {mode === "wholesale" && (
           <p className="text-xs text-muted-foreground">
             Trade prices appear once we have approved your business.
@@ -322,6 +332,12 @@ function useSessionState() {
 }
 
 export function LiveCheckoutPage() {
+  const [hours, setHours] = useState(72);
+  useEffect(() => {
+    getReservationHours()
+      .then((h) => setHours(Number(h) || 72))
+      .catch(() => undefined);
+  }, []);
   const { lines, update } = useLiveBasket();
   const { quote, error } = useQuote(lines);
   const { session, refresh } = useSessionState();
@@ -345,8 +361,8 @@ export function LiveCheckoutPage() {
         <h1 className="font-serif text-3xl">Thank you</h1>
         <p className="mt-4">
           Your order <span className="font-mono">{placed.slice(0, 8)}</span> has been received and
-          the items are reserved for you. Online payment is not available yet — we will contact you
-          to arrange payment and delivery.
+          the items are reserved for you for {hours} hours. Online payment is not available yet — we
+          will contact you to arrange payment and delivery. We have also emailed you a confirmation.
         </p>
         <Link to="/account" className="mt-4 inline-block underline">
           View your orders
@@ -373,6 +389,7 @@ export function LiveCheckoutPage() {
               {quote.channel === "wholesale" ? " (trade prices)" : ""}
             </p>
           )}
+          <VerifyEmailBanner />
           <h2 className="mt-6 text-lg font-medium">Delivery address (UK)</h2>
           {account?.addresses.map((a) => (
             <label key={a.id} className="mt-2 flex gap-2 text-sm">
@@ -413,7 +430,8 @@ export function LiveCheckoutPage() {
             Place order (pay later)
           </Button>
           <p className="mt-2 text-xs text-muted-foreground">
-            No payment is taken online. Your items stay reserved while we arrange payment with you.
+            No payment is taken online. Your items are reserved for {hours} hours while we arrange
+            payment with you; unpaid orders are then released.
           </p>
         </>
       )}
@@ -523,6 +541,7 @@ export function LiveAccountPage() {
                 Sign out
               </button>
             </p>
+            <VerifyEmailBanner />
             <h2 className="mt-6 text-lg font-medium">Orders</h2>
             {account.orders.length === 0 ? (
               <p className="text-sm text-muted-foreground">No orders yet.</p>

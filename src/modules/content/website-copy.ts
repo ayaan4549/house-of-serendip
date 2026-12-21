@@ -1,8 +1,9 @@
 // Built-in website text. Every key here can be overridden from Super Admin → Website content;
 // these values are only the fallback shown until something is published.
 // Optional fields (see content-fields.ts) default to "" and are hidden on the site while empty.
-// Never put invented business facts here: contact details, company details and policies
-// stay empty until the owner publishes the genuine text.
+// Never put invented business facts here. Confirmed by the owner (21 Dec 2026): business name
+// House of Serendip, founder Thuan Musafer, based in Glasgow, info@houseofserendip.com,
+// https://houseofserendip.com. Company registration details and policies stay empty (pending).
 export const WEBSITE_COPY = {
   // Header
   banner: "Rooted in Sri Lanka · Connected to the world",
@@ -77,9 +78,9 @@ export const WEBSITE_COPY = {
   helpFaq:
     "How do I order?\nAdd items marked in stock to your basket and place your order. Online payment is not open yet: your items are reserved and we contact you to arrange payment and delivery.\n\nDo you deliver outside the UK?\nWe currently deliver within the UK only.\n\nHow can I become a supplier?\nArtisans can register through the Artisan portal in English, Sinhala or Tamil. Every application is reviewed before any products are listed.\n\nHow can I open a trade account?\nApply from My account. Trade prices appear once your business has been approved.",
   contactIntro: "We would be glad to hear from you.",
-  contactEmail: "",
+  contactEmail: "info@houseofserendip.com",
   contactPhone: "",
-  contactAddress: "",
+  contactAddress: "Glasgow, Scotland, United Kingdom",
   contactHours: "",
 
   // Footer and company details

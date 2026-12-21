@@ -7,6 +7,7 @@ import { SystemPanel } from "@/modules/admin/SystemPanel";
 import { SuppliersManager } from "@/modules/admin/SuppliersManager";
 import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
+import { EmailSettings } from "@/modules/admin/EmailSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getSession } from "@/server/api";
 
@@ -60,6 +61,9 @@ function AdminPage() {
           <TabsTrigger value="suppliers">Suppliers</TabsTrigger>
           <TabsTrigger value="operations">Imports &amp; stock</TabsTrigger>
           <TabsTrigger value="orders">Orders &amp; trade</TabsTrigger>
+          {["owner", "staff"].includes(session.user.role) && (
+            <TabsTrigger value="email">Email &amp; settings</TabsTrigger>
+          )}
           {["owner", "finance"].includes(session.user.role) && (
             <TabsTrigger value="finance">Finance</TabsTrigger>
           )}
@@ -80,6 +84,11 @@ function AdminPage() {
         <TabsContent value="orders" className="mt-6">
           <OrdersManager />
         </TabsContent>
+        {["owner", "staff"].includes(session.user.role) && (
+          <TabsContent value="email" className="mt-6">
+            <EmailSettings canEdit={session.user.role === "owner"} />
+          </TabsContent>
+        )}
         {["owner", "finance"].includes(session.user.role) && (
           <TabsContent value="finance" className="mt-6">
             <FinanceManager />

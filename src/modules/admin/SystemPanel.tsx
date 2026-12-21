@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { getDatabaseStatus, installDatabaseUpdates } from "@/server/api";
+import { createStandardCollections, getDatabaseStatus, installDatabaseUpdates } from "@/server/api";
 
 export function SystemPanel() {
   const [status, setStatus] = useState<{ applied: string[]; pending: string[] } | null>(null);
@@ -49,6 +49,29 @@ export function SystemPanel() {
           </Button>
         </>
       )}
+      <h3 className="pt-3 text-lg font-medium">Collections</h3>
+      <p className="text-sm text-muted-foreground">
+        On a new database, set up the seven collections (Batik, Handloom, Jewellery, Woodcraft,
+        Pottery &amp; Clay, Woven &amp; Home, Hand-Painted Art) so suppliers can submit products.
+        This adds no products and leaves existing collections unchanged.
+      </p>
+      <Button
+        variant="outline"
+        disabled={busy || status.pending.length > 0}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const n = await createStandardCollections();
+            setNote(n ? `${n} collection(s) created.` : "All seven collections already exist.");
+          } catch (e) {
+            setNote(e instanceof Error ? e.message : "Failed");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Set up the seven collections
+      </Button>
       {note && (
         <p role="status" className="text-sm text-muted-foreground">
           {note}

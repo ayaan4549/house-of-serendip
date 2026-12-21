@@ -22,6 +22,12 @@ function Artisans() {
             or verified partners. Personal stories are added only with informed consent.
           </Notice>
         )}
+        {MAKERS.length === 0 && (
+          <p className="mt-4 text-muted-foreground">
+            We are welcoming our first artisans. Their stories will appear here, shared with their
+            consent.
+          </p>
+        )}
         <div className="mt-8 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
           {MAKERS.map((m) => (
             <article key={m.id} className="border bg-card">

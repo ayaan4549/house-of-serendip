@@ -15,13 +15,12 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 
 ## 2. Before release (owner)
 
-1. **Genuine business details.** Write and publish these in staging Super Admin → Website content, then copy the final wording into production after setup:
-   - contact email and/or phone
+1. **Genuine business details.** Already built in: House of Serendip, founder Thuan Musafer, based in Glasgow, Scotland, United Kingdom, info@houseofserendip.com, https://houseofserendip.com. Still **pending confirmation** (left blank, never invented):
    - registered company name, number and office (UK website disclosure rules)
    - Privacy notice (required as soon as customer accounts collect personal data)
    - Terms and conditions, Delivery, Returns and refunds, Cookie notice
    - Have the policies reviewed by a qualified adviser. Sinhala and Tamil supplier wording needs review by native speakers.
-2. **Decide on the showcase items.** Recommendation: don't import them into production. Only genuine, consented suppliers and real stock should go live.
+2. **No demonstration data in production** (owner decision, 21 Dec 2026): no showcase products, suppliers, orders, expenses, stock or settlements. Never press "Import showcase" on production. With a database attached the site never falls back to the demo catalogue; it shows the seven collections with "New pieces arriving soon" until genuine products are published.
 3. **Generate two new secrets** for production. They must be different from staging's:
    - `HOS_APP_SECRET`: random, at least 20 characters. Never change it after setup.
    - `HOS_SETUP_CODE`: random, at least 16 characters.
@@ -30,15 +29,19 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 
 1. **Back up first.** In hPanel → Backups, confirm the latest automatic backup of houseofserendip.com exists, or create one. The current site has no database, so this covers files only.
 2. **Create the production database.** In hPanel → Databases, create a new empty MySQL database and user (for example `u712135987_hos_live`). It must not be staging's database or GNEI Kitchen's. This uses the existing hosting plan, with no extra cost.
-3. **Connect it to the houseofserendip.com Node app.** Use "Assign existing database", which adds `DATABASE_URL`. Then add `HOS_APP_SECRET` and `HOS_SETUP_CODE`. Do **not** set `HOS_STAGING`. Leave `HOS_PUBLIC_DISCOVERY` unset until search indexing is approved; set it to `true` after that.
+3. **Connect it to the houseofserendip.com Node app.** Use "Assign existing database", which adds `DATABASE_URL`. Then add `HOS_APP_SECRET`, `HOS_SETUP_CODE` and **`RESEND_API_KEY`** (the owner enters it; it is never put in GitHub or chat). Do **not** set `HOS_STAGING`. Leave `HOS_PUBLIC_DISCOVERY` unset until search indexing is approved; set it to `true` after that.
 4. **Release the code.** Merge `integration/live-platform` into `development/phase-1` through a GitHub pull request, then let Hostinger redeploy from Git. Never upload a zip or switch the deploy source in hPanel, because both wipe the environment variables.
 5. **Set up.** Open `https://houseofserendip.com/setup`:
-   - Install the 9 database updates. They refuse to run on a database that already holds other tables.
+   - Install the 10 database updates. They refuse to run on a database that already holds other tables.
    - Create the owner account with the authenticator app, then sign in at `/admin`.
    - `/setup` locks itself once an owner exists.
 6. **Remove `HOS_SETUP_CODE`** from the app's environment variables and redeploy from Git.
-7. **Enter the content** from step 2.1 and publish it.
-8. **Add genuine suppliers and stock:**
+7. **Super Admin → System → "Set up the seven collections".** This creates the collection structure only, with no products.
+8. **Super Admin → Email & settings:**
+   - Check the sender (info@houseofserendip.com), reply-to, staff-notification address, sender names, website address (https://houseofserendip.com) and the unpaid-order hold period (default 72 hours).
+   - Tick "Send emails through Resend", save, then press **Send a test email**. It should arrive in the info@ mailbox, and Delivery history shows "✅ sent".
+9. **Publish the policies** (privacy notice first, since accounts collect personal data) in Website content.
+10. **Add genuine suppliers and stock:**
    - Suppliers register and are approved.
    - Then: agreements → approved products → shipment and costs → receiving and quality check → selling prices → publish.
 
@@ -46,7 +49,9 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 
 - The homepage, Our story, a collection, Wholesale, Help, Contact and a policy page all load over https.
 - Super Admin sign-in requires the authenticator code, and `/setup` reports that it is locked.
-- Super Admin → System shows "9 updates installed — up to date". Finance shows the stock check ✅.
+- Super Admin → System shows "10 updates installed — up to date". Finance shows the stock check ✅.
+- Collections show "New pieces arriving soon", with no showcase items anywhere.
+- Test email delivered. A test customer registration (your own +test address) receives the confirmation email, and "Forgot your password?" sends a reset link.
 - A logged-out visitor opening `/admin` sees the sign-in form only.
 - hPanel → Runtime logs show no errors.
 
@@ -79,8 +84,7 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 
 ## 8. Known limitations at launch
 
-- No self-service password reset. The owner helps users who are locked out; email-based reset needs an email service, which would need approval.
-- No automatic order emails. New orders appear in Super Admin → Orders & trade.
+- Emails are in English, including those to suppliers. Sinhala and Tamil versions need native-speaker review first.
+- Resend free plan: 100 emails a day and 3,000 a month. Super Admin stops at 95 a day and shows the count; sending pauses at the limit, and nothing is ever charged.
 - Trade customers see trade prices in the basket and at checkout, not on product pages.
-- Reserved stock is held until staff cancel the order; reservations don't expire automatically.
 - Hostinger's MariaDB 10.5 is past upstream support (accepted risk, Option A).

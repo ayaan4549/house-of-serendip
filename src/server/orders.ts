@@ -218,7 +218,11 @@ export async function placeOrder(
 ): Promise<string> {
   if (!["retail", "wholesale"].includes(user.role))
     fail("Please sign in with a customer account to order.");
+  const { getSettings } = await import("./settings");
+  const { requireVerifiedEmail } = await import("./email");
+  const hours = Number((await getSettings())["orders.reservationHours"]) || 72;
   return tx(async (d) => {
+    await requireVerifiedEmail(d, user.id);
     const [addr] = await d.rows<{ address_json: unknown }>(
       "SELECT address_json FROM addresses WHERE id = ? AND organisation_id = ?",
       [addressId, user.organisationId],
@@ -235,8 +239,8 @@ export async function placeOrder(
       [basketId, user.organisationId],
     );
     await d.exec(
-      `INSERT INTO orders (id, buyer_id, channel, currency, mode, status, address_snapshot, tax_snapshot, shipping_minor, operation_id)
-                  VALUES (?,?,?, 'GBP', 'verified', 'awaiting-payment', ?, ?, 0, ?)`,
+      `INSERT INTO orders (id, buyer_id, channel, currency, mode, status, address_snapshot, tax_snapshot, shipping_minor, operation_id, expires_at)
+                  VALUES (?,?,?, 'GBP', 'verified', 'awaiting-payment', ?, ?, 0, ?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ${hours} HOUR))`,
       [
         orderId,
         user.organisationId,
@@ -284,7 +288,7 @@ export async function placeOrder(
         );
         if (r.affectedRows !== 1) fail("Stock changed while you were ordering. Please try again.");
         await d.exec(
-          "INSERT INTO reservations (id, basket_id, lot_id, quantity, expires_at, status, operation_id) VALUES (?,?,?,?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 14 DAY), 'held', ?)",
+          `INSERT INTO reservations (id, basket_id, lot_id, quantity, expires_at, status, operation_id) VALUES (?,?,?,?, DATE_ADD(UTC_TIMESTAMP(6), INTERVAL ${hours} HOUR), 'held', ?)`,
           [randomUUID(), basketId, lot.lot_id, take, op],
         );
         await d.exec(
@@ -409,7 +413,49 @@ const FLOW: Record<string, string[]> = {
   dispatched: ["delivered"],
   delivered: [],
   cancelled: [],
+  expired: [],
 };
+
+/**
+ * Releases stock held by unpaid orders whose reservation period has ended. Paid orders are never
+ * touched: only orders still "awaiting-payment" are expired. Returns the ids that were expired.
+ */
+export async function expireUnpaidOrders(limit = 50): Promise<string[]> {
+  const due = await db().rows<{ id: string }>(
+    "SELECT id FROM orders WHERE mode = 'verified' AND status = 'awaiting-payment' AND expires_at IS NOT NULL AND expires_at <= UTC_TIMESTAMP(6) ORDER BY expires_at LIMIT ?",
+    [limit],
+  );
+  const expired: string[] = [];
+  for (const { id } of due) {
+    const done = await tx(async (d) => {
+      const [o] = await d.rows<{ status: string; tax_snapshot: unknown }>(
+        "SELECT status, tax_snapshot FROM orders WHERE id = ? AND status = 'awaiting-payment' AND expires_at <= UTC_TIMESTAMP(6) FOR UPDATE",
+        [id],
+      );
+      if (!o) return false;
+      const snap = (
+        typeof o.tax_snapshot === "string" ? JSON.parse(o.tax_snapshot) : o.tax_snapshot
+      ) as { basketId?: string };
+      await releaseReservations(d, snap.basketId ?? "", randomUUID());
+      await d.exec(
+        "UPDATE orders SET status = 'expired', updated_at = UTC_TIMESTAMP(6) WHERE id = ?",
+        [id],
+      );
+      await event(
+        d,
+        id,
+        "expired",
+        null,
+        "Reservation period ended without payment; stock released.",
+      );
+      await audit(d, null, null, "order.expired", "order", id, "success");
+      return true;
+    });
+    if (done) expired.push(id);
+  }
+  if (expired.length) invalidateCatalogue();
+  return expired;
+}
 
 export async function setOrderStatus(
   user: User,

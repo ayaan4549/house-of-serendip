@@ -20,6 +20,10 @@ function Home() {
   const MAKERS = useMakers();
   const collections = useCollections();
   const WEBSITE_COPY = useSiteCopy();
+  const featured = (
+    PRODUCTS.some((p) => p.featured) ? PRODUCTS.filter((p) => p.featured) : PRODUCTS
+  ).slice(0, 4);
+  const makersWithImages = MAKERS.filter((m) => m.image);
   return (
     <main>
       <section className="relative isolate overflow-hidden bg-teal-deep text-primary-foreground">
@@ -137,47 +141,49 @@ function Home() {
           </div>
         </div>
       </section>
-      <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
-        <div className="mb-8">
-          <p className="eyebrow text-gold-deep">{WEBSITE_COPY.homeProductsEyebrow}</p>
-          <h2 className="mt-2 text-4xl lg:text-5xl">{WEBSITE_COPY.homeProductsHeading}</h2>
-        </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
-          {PRODUCTS.filter((p) => p.featured)
-            .slice(0, 4)
-            .map((p) => (
+      {featured.length > 0 && (
+        <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
+          <div className="mb-8">
+            <p className="eyebrow text-gold-deep">{WEBSITE_COPY.homeProductsEyebrow}</p>
+            <h2 className="mt-2 text-4xl lg:text-5xl">{WEBSITE_COPY.homeProductsHeading}</h2>
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
+            {featured.map((p) => (
               <ProductCard key={p.slug} product={p} />
             ))}
-        </div>
-      </section>
-      <section className="bg-card border-y">
-        <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
-          <div className="mb-8">
-            <p className="eyebrow text-gold-deep">People behind the craft</p>
-            <h2 className="mt-2 text-4xl">{WEBSITE_COPY.homeMakersHeading}</h2>
-            {WEBSITE_COPY.homeMakersNote && (
-              <p className="mt-3 text-muted-foreground">{WEBSITE_COPY.homeMakersNote}</p>
-            )}
           </div>
-          <div className="grid gap-6 md:grid-cols-3">
-            {MAKERS.filter((m) => m.image).map((m) => (
-              <Link to="/artisans" key={m.id} className="group">
-                <img
-                  src={m.image}
-                  alt={m.mode === "demo" ? m.title + " — illustrative scene" : m.title}
-                  className="aspect-[4/3] w-full object-cover"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <h3 className="mt-4 text-2xl">{m.craft}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Discover the craft <ArrowRight className="inline" size={14} />
-                </p>
-              </Link>
-            ))}
+        </section>
+      )}
+      {makersWithImages.length > 0 && (
+        <section className="bg-card border-y">
+          <div className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
+            <div className="mb-8">
+              <p className="eyebrow text-gold-deep">People behind the craft</p>
+              <h2 className="mt-2 text-4xl">{WEBSITE_COPY.homeMakersHeading}</h2>
+              {WEBSITE_COPY.homeMakersNote && (
+                <p className="mt-3 text-muted-foreground">{WEBSITE_COPY.homeMakersNote}</p>
+              )}
+            </div>
+            <div className="grid gap-6 md:grid-cols-3">
+              {makersWithImages.map((m) => (
+                <Link to="/artisans" key={m.id} className="group">
+                  <img
+                    src={m.image}
+                    alt={m.mode === "demo" ? m.title + " — illustrative scene" : m.title}
+                    className="aspect-[4/3] w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <h3 className="mt-4 text-2xl">{m.craft}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Discover the craft <ArrowRight className="inline" size={14} />
+                  </p>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
       <section className="mx-auto grid max-w-7xl gap-9 px-5 py-14 text-center md:grid-cols-3 lg:py-20">
         {[
           [HandHeart, "Fair opportunity", "Inclusive access for makers from every community."],

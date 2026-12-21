@@ -20,7 +20,9 @@ import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as PartnershipsRouteImport } from './routes/partnerships'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WholesaleRouteImport } from './routes/wholesale'
 import { Route as CollectionsSlugRouteImport } from './routes/collections.$slug'
 import { Route as PoliciesSlugRouteImport } from './routes/policies.$slug'
@@ -82,9 +84,19 @@ const PartnershipsRoute = PartnershipsRouteImport.update({
   path: '/partnerships',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WholesaleRoute = WholesaleRouteImport.update({
@@ -125,7 +137,9 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/$slug': typeof PoliciesSlugRoute
@@ -144,7 +158,9 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/$slug': typeof PoliciesSlugRoute
@@ -164,7 +180,9 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/help': typeof HelpRoute
   '/partnerships': typeof PartnershipsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/setup': typeof SetupRoute
+  '/verify': typeof VerifyRoute
   '/wholesale': typeof WholesaleRoute
   '/collections/$slug': typeof CollectionsSlugRoute
   '/policies/$slug': typeof PoliciesSlugRoute
@@ -185,7 +203,9 @@ export interface FileRouteTypes {
     | '/contact'
     | '/help'
     | '/partnerships'
+    | '/reset-password'
     | '/setup'
+    | '/verify'
     | '/wholesale'
     | '/collections/$slug'
     | '/policies/$slug'
@@ -204,7 +224,9 @@ export interface FileRouteTypes {
     | '/contact'
     | '/help'
     | '/partnerships'
+    | '/reset-password'
     | '/setup'
+    | '/verify'
     | '/wholesale'
     | '/collections/$slug'
     | '/policies/$slug'
@@ -223,7 +245,9 @@ export interface FileRouteTypes {
     | '/contact'
     | '/help'
     | '/partnerships'
+    | '/reset-password'
     | '/setup'
+    | '/verify'
     | '/wholesale'
     | '/collections/$slug'
     | '/policies/$slug'
@@ -243,7 +267,9 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   HelpRoute: typeof HelpRoute
   PartnershipsRoute: typeof PartnershipsRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SetupRoute: typeof SetupRoute
+  VerifyRoute: typeof VerifyRoute
   WholesaleRoute: typeof WholesaleRoute
   CollectionsSlugRoute: typeof CollectionsSlugRoute
   PoliciesSlugRoute: typeof PoliciesSlugRoute
@@ -330,11 +356,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartnershipsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/setup': {
       id: '/setup'
       path: '/setup'
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wholesale': {
@@ -387,7 +427,9 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   HelpRoute: HelpRoute,
   PartnershipsRoute: PartnershipsRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SetupRoute: SetupRoute,
+  VerifyRoute: VerifyRoute,
   WholesaleRoute: WholesaleRoute,
   CollectionsSlugRoute: CollectionsSlugRoute,
   PoliciesSlugRoute: PoliciesSlugRoute,

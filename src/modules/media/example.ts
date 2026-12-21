@@ -11,7 +11,7 @@ export function loadMediaReviewExample(s: RetailState, at: string) {
   );
   if (!supplier) throw new Error("Reset the demonstration or approve the sample textile supplier.");
   const photo = sampleMedia("handloom");
-  let n = submitWithMedia(
+  const n = submitWithMedia(
     s,
     "supplier",
     supplier.id,

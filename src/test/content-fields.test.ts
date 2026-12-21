@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cleanFieldValue, CONTENT_GROUPS, FIELDS, POLICIES } from "@/modules/content/content-fields";
+import {
+  cleanFieldValue,
+  CONTENT_GROUPS,
+  FIELDS,
+  POLICIES,
+} from "@/modules/content/content-fields";
 import { WEBSITE_COPY } from "@/modules/content/website-copy";
 import { parseFaq } from "@/routes/help";
 
@@ -9,8 +14,9 @@ describe("website content fields", () => {
     expect(CONTENT_GROUPS.length).toBeGreaterThan(5);
   });
   it("keeps genuine-business fields empty until the owner publishes them", () => {
-    for (const k of ["contactEmail", "contactPhone", "companyName", "companyNumber"] as const)
+    for (const k of ["contactPhone", "companyName", "companyNumber", "companyAddress"] as const)
       expect(WEBSITE_COPY[k]).toBe("");
+    expect(WEBSITE_COPY.contactEmail).toBe("info@houseofserendip.com");
     for (const p of POLICIES) expect(WEBSITE_COPY[p.key]).toBe("");
   });
   it("validates by field type", () => {

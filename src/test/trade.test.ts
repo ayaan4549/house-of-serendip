@@ -63,7 +63,7 @@ describe("Stage 7 shared trade demonstration", () => {
     ).toThrow();
   });
   it("loads all showcase products using shared receipts, enforces packs and one-of-one", () => {
-    let s = loadTradeCatalogue(setup(), uid, at);
+    const s = loadTradeCatalogue(setup(), uid, at);
     const list = tradeCatalogue(s, uid);
     expect(list.length).toBe(17);
     expect(list.find((x) => x.slug === slug)?.pack).toBe(2);

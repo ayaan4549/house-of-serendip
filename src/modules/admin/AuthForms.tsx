@@ -74,6 +74,12 @@ export function SignInForm({ title = "Staff sign-in" }: { title?: string }) {
         <Button type="submit" disabled={busy} className="w-full">
           {busy ? "Signing in…" : "Sign in"}
         </Button>
+        <a
+          href="/reset-password"
+          className="block text-center text-sm underline underline-offset-4"
+        >
+          Forgot your password?
+        </a>
       </form>
     </section>
   );

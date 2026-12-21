@@ -9,7 +9,7 @@ describe("migrations", () => {
   it("splits every migration into complete statements", () => {
     const all = MIGRATIONS.flatMap(([, sql]) => splitStatements(sql));
     const creates = all.filter((s) => s.startsWith("CREATE TABLE")).length;
-    expect(creates).toBe(88 + 7);
+    expect(creates).toBe(88 + 10);
     for (const s of all) {
       expect(s.endsWith(";")).toBe(false);
       expect(s.split("(").length).toBe(s.split(")").length); // balanced brackets: no statement cut in half
@@ -89,7 +89,12 @@ describe("secret cleaning", () => {
     expect(cleanSecret(`"${pw}"\n`)).toBe(pw);
     expect(cleanSecret(` '${pw}' `)).toBe(pw);
     const req = new Request("https://moral-lemonchiffon-crow-01.hostingersite.com/");
-    expect(stagingConfigIssue(req, { HOS_STAGING_HOST: "moral-lemonchiffon-crow-01.hostingersite.com", HOS_STAGING_PASSWORD: `"${pw}"\n` })).toBeNull();
+    expect(
+      stagingConfigIssue(req, {
+        HOS_STAGING_HOST: "moral-lemonchiffon-crow-01.hostingersite.com",
+        HOS_STAGING_PASSWORD: `"${pw}"\n`,
+      }),
+    ).toBeNull();
   });
 });
 
@@ -97,8 +102,12 @@ describe("catalogue image checks", () => {
   it("accepts only real JPEG, PNG and WebP bytes", async () => {
     const { sniffImage } = await import("@/server/catalogue");
     expect(sniffImage(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1]))).toBe("image/jpeg");
-    expect(sniffImage(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe("image/png");
-    expect(sniffImage(Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 ")]))).toBe("image/webp");
+    expect(sniffImage(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe(
+      "image/png",
+    );
+    expect(
+      sniffImage(Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 ")])),
+    ).toBe("image/webp");
     expect(sniffImage(Buffer.from("<svg onload=alert(1)>"))).toBeNull();
     expect(sniffImage(Buffer.from("%PDF-1.7"))).toBeNull();
   });
@@ -108,6 +117,8 @@ describe("catalogue image checks", () => {
     const key = bundledKey(PRODUCTS[0]!.image);
     expect(key).toMatch(/^bundled:/);
     expect(mediaUrl(key! + "#abcd1234")).toBe(PRODUCTS[0]!.image);
-    expect(mediaUrl("db:x", "11111111-1111-1111-1111-111111111111")).toBe("/media/11111111-1111-1111-1111-111111111111");
+    expect(mediaUrl("db:x", "11111111-1111-1111-1111-111111111111")).toBe(
+      "/media/11111111-1111-1111-1111-111111111111",
+    );
   });
 });

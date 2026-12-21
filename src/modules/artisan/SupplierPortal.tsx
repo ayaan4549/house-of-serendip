@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
+import { VerifyEmailBanner } from "@/modules/shop/VerifyEmailBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -203,6 +204,14 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
         <Button type="submit" disabled={busy} className="w-full">
           {mode === "in" ? t("signIn") : t("create")}
         </Button>
+        {mode === "in" && (
+          <a
+            href="/reset-password"
+            className="block text-center text-sm underline underline-offset-4"
+          >
+            Forgot your password?
+          </a>
+        )}
       </form>
     </section>
   );
@@ -238,6 +247,7 @@ function Dashboard({ lang }: { lang: ArtisanLocale }) {
   const unread = d.notifications.filter((n) => !n.read).length;
   return (
     <div className="mt-6">
+      <VerifyEmailBanner />
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-4">
         <div>
           <p className="font-medium">{String(d.profile?.["display_name"] ?? "")}</p>
@@ -777,8 +787,14 @@ function StaffNotice() {
   const router = useRouter();
   return (
     <div className="mt-8 space-y-3">
-      <p>You are signed in with a House of Serendip staff account. This page is for supplier accounts.</p>
-      <p className="text-sm text-muted-foreground">To test as a supplier without losing your staff sign-in, use a private (incognito) window instead.</p>
+      <p>
+        You are signed in with a House of Serendip staff account. This page is for supplier
+        accounts.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        To test as a supplier without losing your staff sign-in, use a private (incognito) window
+        instead.
+      </p>
       <Button
         variant="outline"
         onClick={async () => {
