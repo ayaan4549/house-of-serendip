@@ -225,7 +225,10 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
           />
         </div>
         <div>
-          <Label htmlFor="pw">{t("password")}</Label>
+          <Label htmlFor="pw">
+            {/* The minimum length only matters when creating a password, not when signing in. */}
+            {mode === "in" ? t("password").replace(/\s*\(.*$/, "") : t("password")}
+          </Label>
           <Input
             id="pw"
             name="password"
