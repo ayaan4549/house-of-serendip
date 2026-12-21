@@ -19,6 +19,23 @@ const RESEND_URL = "https://api.resend.com/emails";
 const DAILY_CAP = Number(process.env["HOS_EMAIL_DAILY_CAP"] ?? 95);
 const PER_RECIPIENT_HOURLY = 5;
 
+/**
+ * On private staging, only send to addresses on HOS_EMAIL_ALLOWLIST (comma-separated full addresses
+ * or "@domain" entries; default "@houseofserendip.com"), so test runs never reach real people.
+ */
+export function stagingRecipientAllowed(
+  to: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env["HOS_STAGING"] !== "1") return true;
+  const list = (env["HOS_EMAIL_ALLOWLIST"] ?? "@houseofserendip.com")
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
+  const addr = to.trim().toLowerCase();
+  return list.some((entry) => (entry.startsWith("@") ? addr.endsWith(entry) : addr === entry));
+}
+
 const apiKey = () => (process.env["RESEND_API_KEY"] ?? "").trim().replace(/^["']|["']$/g, "");
 export const emailKeyPresent = () => apiKey().startsWith("re_");
 
@@ -91,6 +108,13 @@ export async function sendEmail(
     const base = { category: def.category, template, to, subject, related };
     if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))
       return record({ ...base, status: "skipped", error: "No valid recipient address." });
+    if (!stagingRecipientAllowed(to))
+      return record({
+        ...base,
+        status: "skipped",
+        error:
+          "Staging: recipient is not on HOS_EMAIL_ALLOWLIST (no emails to real customers or suppliers).",
+      });
     if (settings["email.enabled"] !== "true")
       return record({
         ...base,

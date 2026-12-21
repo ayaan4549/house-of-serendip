@@ -66,3 +66,19 @@ describe("unpaid order expiry", () => {
     vi.doUnmock("@/server/db");
   });
 });
+
+describe("staging email safety", () => {
+  it("only emails allow-listed addresses on staging", async () => {
+    const { stagingRecipientAllowed } = await import("@/server/email");
+    const staging = { HOS_STAGING: "1" };
+    expect(stagingRecipientAllowed("info@houseofserendip.com", staging)).toBe(true);
+    expect(stagingRecipientAllowed("real.customer@gmail.com", staging)).toBe(false);
+    expect(
+      stagingRecipientAllowed("tester@hotmail.com", {
+        ...staging,
+        HOS_EMAIL_ALLOWLIST: "tester@hotmail.com, @houseofserendip.com",
+      }),
+    ).toBe(true);
+    expect(stagingRecipientAllowed("real.customer@gmail.com", {})).toBe(true);
+  });
+});

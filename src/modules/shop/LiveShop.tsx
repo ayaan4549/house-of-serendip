@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VerifyEmailBanner } from "./VerifyEmailBanner";
+import { LAUNCH_MESSAGE, useLaunchOpen } from "./useLaunch";
 import type { Product } from "@/data/products";
 import {
   getMyAccount,
@@ -224,6 +225,7 @@ export function LiveBasketPage() {
 function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
   const [mode, setMode] = useState<"in" | "retail" | "wholesale">("in");
   const [error, setError] = useState<string | null>(null);
+  const launchOpen = useLaunchOpen();
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -253,19 +255,26 @@ function AuthPanel({ onDone }: { onDone: () => Promise<void> }) {
         <Button variant={mode === "in" ? "default" : "outline"} onClick={() => setMode("in")}>
           Sign in
         </Button>
-        <Button
-          variant={mode === "retail" ? "default" : "outline"}
-          onClick={() => setMode("retail")}
-        >
-          Create account
-        </Button>
-        <Button
-          variant={mode === "wholesale" ? "default" : "outline"}
-          onClick={() => setMode("wholesale")}
-        >
-          Apply for a trade account
-        </Button>
+        {launchOpen && (
+          <>
+            <Button
+              variant={mode === "retail" ? "default" : "outline"}
+              onClick={() => setMode("retail")}
+            >
+              Create account
+            </Button>
+            <Button
+              variant={mode === "wholesale" ? "default" : "outline"}
+              onClick={() => setMode("wholesale")}
+            >
+              Apply for a trade account
+            </Button>
+          </>
+        )}
       </div>
+      {launchOpen === false && (
+        <p className="mt-3 text-sm text-muted-foreground">{LAUNCH_MESSAGE}</p>
+      )}
       <form onSubmit={submit} className="mt-4 space-y-3">
         <div>
           <Label htmlFor="ce">Email</Label>
@@ -332,6 +341,7 @@ function useSessionState() {
 }
 
 export function LiveCheckoutPage() {
+  const launchOpen = useLaunchOpen();
   const [hours, setHours] = useState(72);
   useEffect(() => {
     getReservationHours()
@@ -415,7 +425,7 @@ export function LiveCheckoutPage() {
           )}
           <Button
             className="mt-6 w-full"
-            disabled={!addressId || !quote || quote.lines.some((l) => !l.ok)}
+            disabled={!launchOpen || !addressId || !quote || quote.lines.some((l) => !l.ok)}
             onClick={async () => {
               setMsg(null);
               try {
@@ -429,6 +439,7 @@ export function LiveCheckoutPage() {
           >
             Place order (pay later)
           </Button>
+          {launchOpen === false && <p className="mt-2 text-sm">{LAUNCH_MESSAGE}</p>}
           <p className="mt-2 text-xs text-muted-foreground">
             No payment is taken online. Your items are reserved for {hours} hours while we arrange
             payment with you; unpaid orders are then released.

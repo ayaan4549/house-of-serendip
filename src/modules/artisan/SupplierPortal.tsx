@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { VerifyEmailBanner } from "@/modules/shop/VerifyEmailBanner";
+import { useLaunchOpen } from "@/modules/shop/useLaunch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,6 +100,7 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
   const t = supplierText(lang);
   const router = useRouter();
   const [mode, setMode] = useState<"in" | "up">("in");
+  const launchOpen = useLaunchOpen();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const field = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -145,10 +147,18 @@ function Entry({ lang }: { lang: ArtisanLocale }) {
         <Button variant={mode === "in" ? "default" : "outline"} onClick={() => setMode("in")}>
           {t("signIn")}
         </Button>
-        <Button variant={mode === "up" ? "default" : "outline"} onClick={() => setMode("up")}>
-          {t("register")}
-        </Button>
+        {launchOpen && (
+          <Button variant={mode === "up" ? "default" : "outline"} onClick={() => setMode("up")}>
+            {t("register")}
+          </Button>
+        )}
       </div>
+      {launchOpen === false && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Supplier registration opens soon, once our privacy notice and supplier terms are
+          published. Existing suppliers can sign in.
+        </p>
+      )}
       <form onSubmit={submit} className="mt-6 space-y-3">
         <div>
           <Label htmlFor="em">{t("email")}</Label>

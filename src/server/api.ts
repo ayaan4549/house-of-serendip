@@ -548,6 +548,7 @@ export const registerSupplierAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       sameOrigin();
+      await (await import("./launch")).requireLaunchOpen("supplier registration");
       const { registerSupplier } = await import("./suppliers");
       await registerSupplier(data.email, data.password, data.profile);
       await (await import("./notifications")).accountCreated(data.email, "supplier");
@@ -978,6 +979,7 @@ export const registerCustomerAccount = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     catalogueSafely(async () => {
       sameOrigin();
+      await (await import("./launch")).requireLaunchOpen("account registration");
       await (
         await import("./orders")
       ).registerCustomer(data.kind, data.email, data.password, data.name, data.business);
@@ -1028,6 +1030,7 @@ export const placeMyOrder = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) =>
     runAction(data, async (u, d) => {
+      await (await import("./launch")).requireLaunchOpen("ordering");
       const id = await (await import("./orders")).placeOrder(u, d.lines, d.addressId);
       await (await import("./notifications")).orderPlaced(id);
       return id;
@@ -1244,3 +1247,7 @@ export const completePasswordReset = createServerFn({ method: "POST" })
       return true;
     }),
   );
+
+export const getLaunchStatus = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => (await import("./launch")).launchStatus()),
+);

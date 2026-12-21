@@ -45,6 +45,22 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
    - Suppliers register and are approved.
    - Then: agreements → approved products → shipment and costs → receiving and quality check → selling prices → publish.
 
+## 3a. Launch lock (owner condition, 21 Dec 2026)
+
+On the live site, **new customer accounts, trade applications, supplier registration and ordering stay closed** until all of these are published in Website content:
+- Privacy notice
+- Terms and conditions
+- Delivery policy
+- Returns and refunds policy
+- Trading information: registered or trading name, and address
+
+The check is enforced on the server. Visitors see "opens soon", and existing staff sign-in is unaffected. The lock lifts automatically once all six are published. Private staging is exempt, for testing.
+
+## 3b. Staging email safety
+
+- Give staging its own **restricted Resend key** (Resend → API keys → "Sending access", limited to houseofserendip.com), separate from production's key.
+- Staging only emails addresses on `HOS_EMAIL_ALLOWLIST`: a comma-separated list of full addresses or `@domain` entries, defaulting to `@houseofserendip.com`. Every other recipient is recorded as "skipped", so test runs never reach real customers or suppliers.
+
 ## 4. Checks straight after release (about 10 minutes)
 
 - The homepage, Our story, a collection, Wholesale, Help, Contact and a policy page all load over https.
@@ -83,6 +99,8 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 - Online payments are not connected. Enabling them later needs a separate approval, provider and security review.
 
 ## 8. Known limitations at launch
+
+- Super Admin can edit, publish, unpublish and archive the seven collections. Creating new collections and subcollections (for example Coconut Shell Crafts under Woven & Home) is a post-launch enhancement.
 
 - Emails are in English, including those to suppliers. Sinhala and Tamil versions need native-speaker review first.
 - Resend free plan: 100 emails a day and 3,000 a month. Super Admin stops at 95 a day and shows the count; sending pauses at the limit, and nothing is ever charged.
