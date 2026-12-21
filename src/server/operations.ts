@@ -101,7 +101,9 @@ async function fxFor(
     const [lo, hi] = FX_SANE[currency] ?? [0, Infinity];
     const perGbp = 1 / Number(r.rate);
     if (!(perGbp >= lo && perGbp <= hi))
-      fail(`The latest ${currency} exchange rate looks wrong. Add a corrected rate (how many ${currency} equal £1).`);
+      fail(
+        `The latest ${currency} exchange rate looks wrong. Add a corrected rate (how many ${currency} equal £1).`,
+      );
   }
   return r
     ? { id: r.id, rate: Number(r.rate) }
@@ -211,7 +213,10 @@ export async function setImportStatus(user: User, importId: string, status: stri
   if (!IMPORT_FLOW.includes(status)) fail("Unknown status.");
   await tx(async (d) => {
     if (status !== "draft") {
-      const [n] = await d.rows<{ n: number }>("SELECT COUNT(*) AS n FROM import_shipment_lines WHERE import_id = ?", [importId]);
+      const [n] = await d.rows<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM import_shipment_lines WHERE import_id = ?",
+        [importId],
+      );
       if (!Number(n?.n)) fail("Add at least one product to the shipment first.");
     }
     if (["received", "reconciled"].includes(status)) {
@@ -219,7 +224,8 @@ export async function setImportStatus(user: User, importId: string, status: stri
         "SELECT COUNT(*) AS n FROM import_shipment_lines l WHERE l.import_id = ? AND l.declared_quantity > COALESCE((SELECT SUM(r.received_quantity + r.missing_quantity) FROM goods_receipt_lines r WHERE r.shipment_line_id = l.id), 0)",
         [importId],
       );
-      if (Number(o?.n)) fail("Record the goods under “Receive goods” first; the status then updates itself.");
+      if (Number(o?.n))
+        fail("Record the goods under “Receive goods” first; the status then updates itself.");
     }
     const r = await d.exec(
       `UPDATE import_shipments SET status = ?, departure_at = IF(? = 'dispatched' AND departure_at IS NULL, UTC_TIMESTAMP(6), departure_at) WHERE id = ?`,

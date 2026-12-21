@@ -764,7 +764,8 @@ function Fx({ ops, run }: { ops: Ops; run: Run }) {
       <ul className="mt-2 text-xs text-muted-foreground">
         {ops.fx.map((r, i) => (
           <li key={i}>
-            £1 = {(1 / Number(r.rate)).toLocaleString("en-GB", { maximumFractionDigits: 4 })} {r.currency} from {r.effectiveAt.slice(0, 10)} ({r.source})
+            £1 = {(1 / Number(r.rate)).toLocaleString("en-GB", { maximumFractionDigits: 4 })}{" "}
+            {r.currency} from {r.effectiveAt.slice(0, 10)} ({r.source})
           </li>
         ))}
       </ul>
