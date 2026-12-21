@@ -1,6 +1,11 @@
 # House of Serendip — production release runbook
 
-Nothing in this document has been carried out. Each step needs the owner's release approval.
+Nothing in this document has been carried out on production. Each step needs the owner's release approval.
+
+**Production status (checked 21 Dec 2026):**
+- houseofserendip.com still runs the showcase from `development/phase-1`, with **no database**.
+- **0 of 12** database updates have been applied to production.
+- Staging (moral-lemonchiffon-crow-01.hostingersite.com) has all 12 installed. It keeps every TEST record (supplier, products, shipments, TEST artisan) separately in its own database.
 Genuine payments stay disabled throughout: the platform has no payment integration, and orders are placed "awaiting payment".
 
 ## 1. What changes
@@ -16,8 +21,10 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 ## 2. Before release (owner)
 
 1. **Genuine business details.** Already built in: House of Serendip, founder Thuan Musafer, based in Glasgow, Scotland, United Kingdom, info@houseofserendip.com, https://houseofserendip.com. Still **pending confirmation** (left blank, never invented):
-   - registered company name, number and office (UK website disclosure rules)
-   - Privacy notice (required as soon as customer accounts collect personal data)
+   - The proposed company is House of Serendip UK Ltd, with **incorporation pending**. Until the owner confirms incorporation:
+     - Trading information shows the trading name "House of Serendip" and a business address supplied by the owner.
+     - No company number is shown, and the company is not described as incorporated.
+   - Privacy notice (required as soon as customer accounts collect personal data). The artisan identity section is ready in `docs/PRIVACY-NOTICE-ARTISAN-IDENTITY.md`.
    - Terms and conditions, Delivery, Returns and refunds, Cookie notice
    - Have the policies reviewed by a qualified adviser. Sinhala and Tamil supplier wording needs review by native speakers.
 2. **No demonstration data in production** (owner decision, 21 Dec 2026): no showcase products, suppliers, orders, expenses, stock or settlements. Never press "Import showcase" on production. With a database attached the site never falls back to the demo catalogue; it shows the seven collections with "New pieces arriving soon" until genuine products are published.
@@ -32,7 +39,7 @@ Genuine payments stay disabled throughout: the platform has no payment integrati
 3. **Connect it to the houseofserendip.com Node app.** Use "Assign existing database", which adds `DATABASE_URL`. Then add `HOS_APP_SECRET`, `HOS_SETUP_CODE` and **`RESEND_API_KEY`** (the owner enters it; it is never put in GitHub or chat). Do **not** set `HOS_STAGING`. Leave `HOS_PUBLIC_DISCOVERY` unset until search indexing is approved; set it to `true` after that.
 4. **Release the code.** Merge `integration/live-platform` into `development/phase-1` through a GitHub pull request, then let Hostinger redeploy from Git. Never upload a zip or switch the deploy source in hPanel, because both wipe the environment variables.
 5. **Set up.** Open `https://houseofserendip.com/setup`:
-   - Install the 10 database updates. They refuse to run on a database that already holds other tables.
+   - Install the 12 database updates. They create the tables and the account roles only, with no demonstration records. They refuse to run on a database that already holds other tables.
    - Create the owner account with the authenticator app, then sign in at `/admin`.
    - `/setup` locks itself once an owner exists.
 6. **Remove `HOS_SETUP_CODE`** from the app's environment variables and redeploy from Git.
@@ -65,7 +72,7 @@ The check is enforced on the server. Visitors see "opens soon", and existing sta
 
 - The homepage, Our story, a collection, Wholesale, Help, Contact and a policy page all load over https.
 - Super Admin sign-in requires the authenticator code, and `/setup` reports that it is locked.
-- Super Admin → System shows "10 updates installed — up to date". Finance shows the stock check ✅.
+- Super Admin → System shows "12 updates installed — up to date". Finance shows the stock check ✅.
 - Collections show "New pieces arriving soon", with no showcase items anywhere.
 - Test email delivered. A test customer registration (your own +test address) receives the confirmation email, and "Forgot your password?" sends a reset link.
 - A logged-out visitor opening `/admin` sees the sign-in form only.
