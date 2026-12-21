@@ -242,23 +242,59 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 
 ## Launch controls and policies (21 Dec 2026)
 
-- Separate launch switches: artisan registration, customer registration, wholesale applications, retail ordering, wholesale ordering and online payments. All are off. The server enforces them, not only the pages. Online payments cannot be turned on until a provider is connected under a separate approval.
-- Production deployment was approved by the owner. It goes live once `development/phase-1` is moved to the launch-control commit.
-- Five policy drafts (privacy, terms, delivery, returns, cookies) were updated with confirmed business details. They include Sinhala and Tamil artisan summaries, pending native-speaker review. The drafts are in the Claude Doc "House of Serendip business policies (draft for review)". None is published.
-- Still pending:
-  - incorporation of House of Serendip UK Ltd;
+- **Production:** launch controls deployed to houseofserendip.com on 21 Dec 2026 (`development/phase-1` at b68dbaf).
+  - All six switches are off.
+  - Checked on the live site: public pages return 200, the account page has no sign-up, and the artisan page shows "Supplier registration opens soon".
+  - The server enforces closed services as well as the pages. Online payments cannot be switched on.
+- **Policy drafts:** five drafts in the Claude Doc "House of Serendip business policies (draft for review)", updated with confirmed business and partner details.
+  - Sinhala and Tamil artisan summaries are pending native-speaker review.
+  - None is published.
+
+## Partner settlement, delivery and documents (21 Dec 2026; staging; needs database update 013)
+
+- **Sri Lankan operations partner:** Lakshan Expo Ceylon International (Pvt) Ltd, PV00344273, Mount Lavinia.
+  - Agreement: draft pending review and signature.
+  - Company and bank account: not independently verified.
+  - The owner records each check in Super Admin → Sri Lankan partner & documents. Changing the bank details clears the bank verification.
+- **Monthly settlement through the partner:**
+  1. Finance prepares one remittance per month: approved artisan settlements, approved partner fees and authorised local expenses (GBP).
+  2. The Super Admin approves it.
+  3. The owner records the transfer. This needs a signed agreement and a verified bank account, and the amount must equal the approved total exactly.
+  4. Settlements then become "remitted", not paid.
+  5. The partner (new permission `ops.payouts`) records each artisan payment in LKR with the rate, method, transaction reference and required evidence. It cannot exceed what is still owed.
+  6. UK finance (a different person) confirms or rejects each payment. A settlement becomes "paid", and the artisan is told, only when confirmed payments cover it in full.
+  7. The owner reconciles the remittance once every settlement in it is paid.
+  - Artisans see "Being paid through our Sri Lanka partner" and their confirmed LKR payments on their portal and printed statement.
+  - Direct payments cannot be recorded for a settlement that is in a remittance.
+- **Checkout:**
+  - Delivery charge bands (by total weight and longest item) are set in Super Admin → System. Each product now has a packed weight and size.
+  - Basket and checkout show items, delivery and the total to pay.
+  - No bands, or a piece without weight or size, means no online order.
+  - The £150 trade minimum is checked on the server. Delivery and VAT are excluded until the owner changes the setting.
+  - Delivery is to Great Britain only (BT, JE, GY and IM postcodes refused).
+- **Documents:** private storage for partner agreements, artisan agreements and completed checklists.
+  - Each opening is audited.
+  - Uploading a Sri Lankan official document requires confirming the approved letterhead.
+  - Only the Super Admin stores the partner agreement.
+  - The agreement can be marked signed only against a stored signed copy.
+- **Letterhead:** one shared letterhead (`src/components/Letterhead.tsx`, details in `src/lib/business.ts`) on the goods received note, the artisan statement and the remittance statement. Sri Lankan documents carry the partner's details. No company number is shown until incorporation.
+- **Tests:** 183 pass, including 14 new ones for delivery, the trade minimum, remittances, payouts, documents and the partner agreement. The build passes.
+- **Before production:**
+  - install database update 013 and run the staging checks;
+  - get the owner's approval to deploy;
+  - enter the delivery bands and each product's packed weight and size.
+- **Still pending:**
+  - incorporation;
   - ICO fee assessment and registration;
   - VAT status;
-  - the Sri Lanka partner's name and signed agreement, including data terms;
-  - courier and delivery charges;
-  - final wholesale terms, including whether the £150 minimum excludes delivery and VAT, and the damage-reporting period;
-  - Stripe;
+  - partner agreement signature, data protection terms and verifications;
+  - courier and delivery prices;
+  - the basis of the trade minimum and the damage-reporting period;
+  - Stripe (separate approval);
   - professional and native-speaker review;
-  - publication approval;
-  - a live test of assisted recovery with a second approver.
-- Must be built before ordering opens:
-  - checkout must calculate and show the delivery charge, which is £0 today;
-  - checkout must enforce the £150 trade minimum.
+  - approval to publish the policies;
+  - a live test of assisted recovery with a second approver;
+  - the approved letterhead artwork, if it differs from the current design.
 
 ## Release
 
