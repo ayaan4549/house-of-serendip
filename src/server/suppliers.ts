@@ -315,6 +315,11 @@ export type SubmissionInput = {
 };
 
 /** A supplier proposes a product: it is created as "submitted" and never published without admin approval. */
+/** Same product names from different suppliers stay distinct: the page address and SKU carry the product's own id. */
+export const productSlug = (title: string, productId: string) =>
+  `${slugify(title) || "product"}-${productId.slice(0, 6)}`;
+export const supplierSku = (productId: string) => `SUP-${productId.slice(0, 8).toUpperCase()}`;
+
 export async function submitProduct(user: User, input: SubmissionInput): Promise<string> {
   requireSupplier(user);
   const title = text(input.title, "Product name", 180),
@@ -349,7 +354,7 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
     const product = randomUUID(),
       variant = randomUUID(),
       submission = randomUUID();
-    const slug = `${slugify(title) || "product"}-${product.slice(0, 6)}`;
+    const slug = productSlug(title, product);
     await d.exec(
       "INSERT INTO products (id, artisan_id, collection_id, slug, status, mode) VALUES (?,?,?,?, 'submitted', 'verified')",
       [product, user.organisationId, col!.id, slug],
@@ -364,7 +369,7 @@ export async function submitProduct(user: User, input: SubmissionInput): Promise
     );
     await d.exec(
       "INSERT INTO variants (id, artisan_id, product_id, sku, attributes) VALUES (?,?,?,?, '{}')",
-      [variant, user.organisationId, product, `SUP-${product.slice(0, 8).toUpperCase()}`],
+      [variant, user.organisationId, product, supplierSku(product)],
     );
     await d.exec(
       `INSERT INTO supplier_product_submissions (id, artisan_id, product_id, variant_id, revision, proposed_minor, currency, declared_quantity, proposed_details, status)

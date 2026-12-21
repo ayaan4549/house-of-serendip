@@ -6,12 +6,15 @@ import { publicCatalogue } from "@/modules/catalogue/repository";
 export const Route = createFileRoute("/collections/$slug")({
   validateSearch: (
     input: Record<string, unknown>,
-  ): Partial<Pick<CatalogueFilters, "q" | "sort" | "material">> => {
-    const { q, sort, material } = parseFilters(input);
+  ): Partial<Pick<CatalogueFilters, "q" | "sort" | "material" | "artisan" | "price" | "stock">> => {
+    const { q, sort, material, artisan, price, stock } = parseFilters(input);
     return {
       ...(q ? { q } : {}),
       ...(sort !== "featured" ? { sort } : {}),
       ...(material ? { material } : {}),
+      ...(artisan ? { artisan } : {}),
+      ...(price ? { price } : {}),
+      ...(stock ? { stock } : {}),
     };
   },
   loader: async ({ params }) => {

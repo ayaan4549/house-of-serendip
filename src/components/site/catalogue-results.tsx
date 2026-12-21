@@ -7,8 +7,10 @@ import { useCollections } from "@/modules/catalogue/catalogue-context";
 import { collectionCopy } from "@/modules/catalogue/collections";
 import {
   browseCatalogue,
+  PRICE_BANDS,
   type CatalogueFilters,
   type CatalogueSort,
+  type PriceBand,
 } from "@/modules/catalogue/catalogue";
 import { ProductCard } from "./product-card";
 
@@ -38,6 +40,9 @@ export function CatalogueResults({
       q: "",
       sort: "featured",
       material: "",
+      artisan: "",
+      price: undefined,
+      stock: undefined,
       ...(fixedCategory ? {} : { category: "all" }),
     });
   }
@@ -48,14 +53,18 @@ export function CatalogueResults({
         .flatMap((p) => p.materials),
     ),
   ].sort();
+  const artisanOptions = [
+    ...new Set(
+      combined
+        .filter((p) => filters.category === "all" || p.category === filters.category)
+        .map((p) => p.makerBrand)
+        .filter((b): b is string => !!b),
+    ),
+  ].sort();
+  const anyStock = combined.some((p) => p.available !== undefined);
   return (
     <>
-      <div
-        className={
-          "mt-8 grid gap-4 border-y py-5 md:items-end " +
-          (fixedCategory ? "md:grid-cols-[1fr_auto_auto]" : "md:grid-cols-[1fr_auto_auto_auto]")
-        }
-      >
+      <div className="mt-8 grid gap-4 border-y py-5 sm:grid-cols-2 md:items-end lg:grid-cols-4">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -120,6 +129,56 @@ export function CatalogueResults({
             ))}
           </select>
         </div>
+        {artisanOptions.length > 0 && (
+          <div>
+            <label htmlFor="artisan" className="mb-1 block text-sm font-medium">
+              Artisan
+            </label>
+            <select
+              id="artisan"
+              value={filters.artisan ?? ""}
+              onChange={(e) => update({ artisan: e.target.value })}
+              className="w-full max-w-full border bg-card px-3 py-3"
+            >
+              <option value="">All artisans</option>
+              {artisanOptions.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div>
+          <label htmlFor="price" className="mb-1 block text-sm font-medium">
+            Price
+          </label>
+          <select
+            id="price"
+            value={filters.price ?? ""}
+            onChange={(e) =>
+              update({ price: (e.target.value || undefined) as PriceBand | undefined })
+            }
+            className="w-full border bg-card px-3 py-3"
+          >
+            <option value="">Any price</option>
+            {(Object.keys(PRICE_BANDS) as PriceBand[]).map((k) => (
+              <option key={k} value={k}>
+                {PRICE_BANDS[k].label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {anyStock && (
+          <label className="flex items-center gap-2 self-center text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={filters.stock === "in-stock"}
+              onChange={(e) => update({ stock: e.target.checked ? "in-stock" : undefined })}
+            />
+            In stock only
+          </label>
+        )}
         <div>
           <label htmlFor="sort" className="mb-1 block text-sm font-medium">
             Sort by

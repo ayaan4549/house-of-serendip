@@ -7,7 +7,18 @@ export type CatalogueFilters = {
   q: string;
   sort: CatalogueSort;
   material?: string;
+  /** Artisan's public brand (only artisans who consented to attribution appear). */
+  artisan?: string;
+  price?: PriceBand | undefined;
+  stock?: "in-stock" | undefined;
 };
+
+export const PRICE_BANDS = {
+  "under-20": { label: "Under £20", min: 0, max: 1999 },
+  "20-40": { label: "£20 to £40", min: 2000, max: 4000 },
+  "over-40": { label: "Over £40", min: 4001, max: Number.MAX_SAFE_INTEGER },
+} as const;
+export type PriceBand = keyof typeof PRICE_BANDS;
 export function parseFilters(
   input: Record<string, unknown> & {
     category?: unknown;
@@ -23,6 +34,13 @@ export function parseFilters(
     ...(typeof input.material === "string" && input.material.trim()
       ? { material: input.material.trim().slice(0, 100) }
       : {}),
+    ...(typeof input["artisan"] === "string" && input["artisan"].trim()
+      ? { artisan: input["artisan"].trim().slice(0, 120) }
+      : {}),
+    ...(typeof input["price"] === "string" && input["price"] in PRICE_BANDS
+      ? { price: input["price"] as PriceBand }
+      : {}),
+    ...(input["stock"] === "in-stock" ? { stock: "in-stock" as const } : {}),
     q: typeof input.q === "string" ? input.q.slice(0, 100).trim() : "",
     sort: SORTS.includes(input.sort as CatalogueSort) ? (input.sort as CatalogueSort) : "featured",
   };
@@ -41,6 +59,11 @@ export function browseCatalogue(
     return (
       (filters.category === "all" || p.category === filters.category) &&
       (!filters.material || p.materials.includes(filters.material)) &&
+      (!filters.artisan || p.makerBrand === filters.artisan) &&
+      (!filters.price ||
+        (p.pricePence >= PRICE_BANDS[filters.price].min &&
+          p.pricePence <= PRICE_BANDS[filters.price].max)) &&
+      (filters.stock !== "in-stock" || (p.available ?? 0) > 0) &&
       query.every((term) => haystack.includes(term))
     );
   });

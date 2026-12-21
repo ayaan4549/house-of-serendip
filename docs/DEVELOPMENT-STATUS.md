@@ -152,6 +152,28 @@ How it behaves:
 
 **Business details now on the site.** House of Serendip, founder Thuan Musafer, Glasgow, Scotland, United Kingdom, info@houseofserendip.com. Company registration details remain pending.
 
+## Several suppliers with the same product (21 Dec 2026)
+
+Already supported by the existing design, confirmed by a targeted check (`src/test/multi-supplier.test.ts`, with three fictional suppliers Tim, Jenny and Tom, each selling a "Coconut Shell Bowl" at £12.99, £15.99 and £18.99).
+
+What each supplier product gets:
+- **Its own identity:** product ID, SKU (`SUP-…`) and page address (`/shop/coconut-shell-bowl-<id>`).
+- **Its own records:**
+  - supplier price agreement
+  - landed cost
+  - retail and wholesale prices
+  - stock lots
+  - sale allocations and earnings
+  - settlement lines
+
+How the rules are enforced:
+- Every price, stock and status change is limited to one product, variant or lot.
+- Super Admin approves, prices and publishes each product separately.
+- Suspending a supplier hides only their products from the shop and blocks ordering them. Reinstating brings them back.
+- The maker's brand shows only with their recorded consent.
+
+Added in this change: shop and collection filters for **artisan** (consented brands only), **price** (under £20, £20 to £40, over £40) and **in stock only**, alongside collection, material, search and sorting.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.
