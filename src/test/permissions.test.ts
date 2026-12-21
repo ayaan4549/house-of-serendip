@@ -86,7 +86,7 @@ describe("server-side enforcement", () => {
     await expect(fin.financeSummary(cs, "2026-01-01", "2026-01-31")).rejects.toThrow(/permission/);
     await expect(ops.countStock(cs, "lot", 1)).rejects.toThrow(/permission/);
     await expect(ops.approveCostVersion(staff("staff"), "v")).rejects.toThrow(/permission/);
-    await expect(ops.addFxRate(staff("sl_head"), {} as never)).rejects.toThrow(/permission/);
+    await expect(ops.addFxRate(staff("sl_head"), "LKR", "400", "2026-12-01", "")).rejects.toThrow(/permission/);
   });
   it("keeps a quality-control officer out of artisan registration and shipments", async () => {
     const sl = await import("@/server/srilanka");

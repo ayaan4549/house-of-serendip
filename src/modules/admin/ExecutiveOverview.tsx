@@ -177,7 +177,7 @@ export function SriLankaOversight({
     setNote(null);
     try {
       const r = await work();
-      setNote(typeof r === "string" ? r : (done ?? "Saved."));
+      setNote(done ?? (typeof r === "string" ? r : "Saved."));
       return r;
     } catch (e) {
       setNote(errText(e));

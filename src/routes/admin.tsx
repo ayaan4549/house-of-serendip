@@ -159,11 +159,12 @@ function AdminShell({ user }: { user: SessionUser }) {
     ];
     return items.filter((i) => i.show);
   }, [user, owner]);
-  const [section, setSection] = useState(() => {
-    if (typeof window === "undefined") return "overview";
+  const [section, setSection] = useState("overview");
+  // Open the section named in the address (e.g. /admin#finance) once the page is running in the browser.
+  useEffect(() => {
     const h = window.location.hash.slice(1);
-    return nav.some((n) => n.value === h) ? h : "overview";
-  });
+    if (nav.some((n) => n.value === h)) setSection(h);
+  }, [nav]);
   const go = (v: string) => {
     setSection(v);
     history.replaceState(null, "", `#${v}`);
