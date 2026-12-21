@@ -66,6 +66,17 @@ On the live site, **new customer accounts, trade applications, supplier registra
 
 The check is enforced on the server. Visitors see "opens soon", and existing staff sign-in is unaffected. The lock lifts automatically once all six are published. Private staging is exempt, for testing.
 
+## 3a-2. Launch controls (built 21 Dec 2026 on `integration/live-platform`, commit 081eb20; not yet on production)
+
+Each service now needs BOTH the published policies (privacy, terms, delivery, returns, **cookie policy**, trading name and address) AND its own owner switch in Super Admin → System → Launch controls:
+- artisan registration (self and assisted)
+- customer registration
+- wholesale applications
+- retail ordering
+- wholesale ordering
+
+Every switch starts off. Online payments cannot be switched on: no provider is connected, and that needs a separate approval. Policy drafts are in the "House of Serendip business policies (draft for review)" document. Releasing this to production needs owner approval.
+
 ## 3b. Staging email safety
 
 - Give staging its own **restricted Resend key** (Resend → API keys → "Sending access", limited to houseofserendip.com), separate from production's key.
