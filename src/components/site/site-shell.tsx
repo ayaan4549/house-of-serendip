@@ -34,15 +34,24 @@ export function SiteShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-4 sm:px-5 lg:px-8">
           <Link
             to="/"
-            className="shrink-0 text-primary"
+            className="flex shrink-0 items-center gap-3 text-primary"
             onClick={() => setOpen(false)}
             aria-label="House of Serendip home"
           >
-            <span className="block font-serif text-xl leading-none sm:text-3xl">
-              House of Serendip
-            </span>
-            <span className="mt-1 block text-[0.58rem] tracking-[.24em] uppercase">
-              Crafted in Sri Lanka
+            <img
+              src="/logo-mark-96.png"
+              alt=""
+              width={48}
+              height={48}
+              className="h-10 w-10 rounded-sm sm:h-12 sm:w-12"
+            />
+            <span>
+              <span className="block font-serif text-xl leading-none sm:text-3xl">
+                House of Serendip
+              </span>
+              <span className="mt-1 block text-[0.58rem] tracking-[.24em] uppercase">
+                Crafted in Sri Lanka
+              </span>
             </span>
           </Link>
           <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">

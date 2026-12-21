@@ -18,7 +18,7 @@ export function robotsText(enabled: boolean): string {
   return [
     "User-agent: *", "Disallow: /",
     ...PUBLIC_PATHS.map((p) => "Allow: " + p + "$"),
-    "Allow: /assets/", "Allow: /favicon.svg", "Allow: /robots.txt",
+    "Allow: /assets/", "Allow: /favicon.ico", "Allow: /og-image.jpg", "Allow: /robots.txt",
     "Allow: /sitemap.xml", "Allow: /llms.txt", "Sitemap: " + SITE_ORIGIN + "/sitemap.xml", "",
   ].join("\n");
 }
@@ -35,7 +35,7 @@ export const organizationSchema = {
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", "@id": SITE_ORIGIN + "/#organization", name: "House of Serendip",
-      url: SITE_ORIGIN, description: SITE_DESCRIPTION, email: "info@houseofserendip.com", founder: { "@type": "Person", name: "Thuan Musafer" },
+      url: SITE_ORIGIN, logo: SITE_ORIGIN + "/logo-600.png", description: SITE_DESCRIPTION, email: "info@houseofserendip.com", founder: { "@type": "Person", name: "Thuan Musafer" },
       address: { "@type": "PostalAddress", addressLocality: "Glasgow", addressRegion: "Scotland", addressCountry: "GB" },
       areaServed: [{ "@type": "Country", name: "United Kingdom" }, { "@type": "Place", name: "Europe" }] },
     { "@type": "WebSite", "@id": SITE_ORIGIN + "/#website", url: SITE_ORIGIN, name: "House of Serendip",

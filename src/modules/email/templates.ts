@@ -173,7 +173,7 @@ export function fill(text: string, vars: Record<string, string>): string {
 }
 
 /** Plain-text body to simple branded HTML; links become clickable. */
-export function toHtml(text: string): string {
+export function toHtml(text: string, siteUrl = "https://houseofserendip.com"): string {
   const paragraphs = escapeHtml(text)
     .split(/\n\s*\n/)
     .map(
@@ -183,5 +183,5 @@ export function toHtml(text: string): string {
           .replace(/\n/g, "<br>")}</p>`,
     )
     .join("");
-  return `<!doctype html><html><body style="margin:0;background:#f7f2ea;font-family:Georgia,serif;color:#1d2b2a"><div style="max-width:560px;margin:0 auto;padding:32px 24px"><p style="font-size:22px;margin:0 0 24px;color:#0f4c4a">House of Serendip</p><div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55">${paragraphs}</div></div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;background:#f7f2ea;font-family:Georgia,serif;color:#1d2b2a"><div style="max-width:560px;margin:0 auto;padding:32px 24px"><p style="margin:0 0 24px"><img src="${escapeHtml(siteUrl)}/logo-mark-96.png" width="48" height="48" alt="" style="vertical-align:middle;border-radius:4px;margin-right:12px"><span style="font-size:22px;color:#0f4c4a;vertical-align:middle">House of Serendip</span></p><div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.55">${paragraphs}</div></div></body></html>`;
 }

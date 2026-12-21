@@ -161,7 +161,7 @@ export async function sendEmail(
         reply_to: settings["email.replyTo"],
         subject,
         text,
-        html: toHtml(text),
+        html: toHtml(text, settings["site.url"]),
         tags: [{ name: "category", value: def.category }],
       }),
       signal: AbortSignal.timeout(10_000),

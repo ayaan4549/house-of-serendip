@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const copy = loaderData?.copy;
     const siteTitle = copy?.seoSiteTitle || "House of Serendip";
     const siteDescription = copy?.seoSiteDescription || SITE_DESCRIPTION;
-    const shareImage = copy?.seoShareImage ? SITE_ORIGIN + copy.seoShareImage : null;
+    const shareImage = SITE_ORIGIN + (copy?.seoShareImage || "/og-image.jpg");
     const isPublic = publicPath(pathname);
     return {
       meta: [
@@ -92,7 +92,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "author", content: "House of Serendip" },
         { property: "og:title", content: siteTitle },
         { property: "og:description", content: siteDescription },
-        ...(shareImage ? [{ property: "og:image", content: shareImage }] : []),
+        { property: "og:image", content: shareImage },
+        { name: "twitter:image", content: shareImage },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),
@@ -107,7 +108,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           rel: "stylesheet",
           href: appCss,
         },
-        { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+        { rel: "icon", href: "/favicon.ico", sizes: "any" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       ],
     };
   },
