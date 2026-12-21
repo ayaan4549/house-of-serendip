@@ -763,10 +763,10 @@ export async function operationsOverview(user: User) {
     tracking_ref: string | null;
     status: string;
     created_at: Date;
-    lines: number;
+    line_count: number;
     suppliers: number;
   }>(
-    `SELECT i.id, i.reference, i.tracking_ref, i.status, i.created_at, (SELECT COUNT(*) FROM import_shipment_lines l WHERE l.import_id = i.id) AS lines,
+    `SELECT i.id, i.reference, i.tracking_ref, i.status, i.created_at, (SELECT COUNT(*) FROM import_shipment_lines l WHERE l.import_id = i.id) AS line_count,
             (SELECT COUNT(DISTINCT l.artisan_id) FROM import_shipment_lines l WHERE l.import_id = i.id) AS suppliers FROM import_shipments i ORDER BY i.created_at DESC LIMIT 200`,
   );
   const importable = await q.rows<{
@@ -820,7 +820,7 @@ export async function operationsOverview(user: User) {
     imports: imports.map((i) => ({
       ...i,
       created_at: i.created_at.toISOString(),
-      lines: Number(i.lines),
+      lines: Number(i.line_count),
       suppliers: Number(i.suppliers),
     })),
     importable: importable.map((p) => ({ ...p, unit_minor: Number(p.unit_minor) })),

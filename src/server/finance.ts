@@ -262,11 +262,11 @@ export async function listSettlements(user: User) {
     period_end: Date;
     status: string;
     total: string | null;
-    lines: number;
+    line_count: number;
   }>(
     `SELECT b.id, ap.display_name AS name, b.currency, b.period_start, b.period_end, b.status,
             (SELECT SUM(le.signed_minor) FROM settlement_lines sl JOIN ledger_entries le ON le.id = sl.ledger_id WHERE sl.batch_id = b.id) AS total,
-            (SELECT COUNT(*) FROM settlement_lines sl WHERE sl.batch_id = b.id) AS lines
+            (SELECT COUNT(*) FROM settlement_lines sl WHERE sl.batch_id = b.id) AS line_count
        FROM settlement_batches b JOIN artisan_profiles ap ON ap.organisation_id = b.artisan_id ORDER BY b.period_end DESC LIMIT 200`,
   );
   return rows.map((r) => ({
@@ -274,7 +274,7 @@ export async function listSettlements(user: User) {
     period_start: r.period_start.toISOString().slice(0, 10),
     period_end: r.period_end.toISOString().slice(0, 10),
     total: Number(r.total ?? 0),
-    lines: Number(r.lines),
+    lines: Number(r.line_count),
   }));
 }
 
