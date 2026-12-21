@@ -22,7 +22,7 @@ export function ProductCard({ product }: { product: Product }) {
       >
         <img
           src={product.image}
-          alt={`${product.name} — illustrative image`}
+          alt={showcase ? `${product.name} — illustrative image` : product.name}
           loading="lazy"
           decoding="async"
           className="aspect-[4/5] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -40,7 +40,8 @@ export function ProductCard({ product }: { product: Product }) {
         </h3>
         {product.makerBrand && (
           <p className="mt-1 text-xs text-muted-foreground">
-            {product.makerBrand} · Showcase example
+            {product.makerBrand}
+            {showcase ? " · Showcase example" : ""}
           </p>
         )}
         <p className="mt-1 text-base font-medium">

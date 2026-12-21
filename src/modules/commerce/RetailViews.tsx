@@ -49,7 +49,7 @@ function price(n: number) {
 export function BasketLink() {
   const store = useOptionalRetail();
   return (
-    <Link to="/basket" aria-label="Demo basket" className="flex min-h-10 items-center gap-1 px-1">
+    <Link to="/basket" aria-label="Basket" className="flex min-h-10 items-center gap-1 px-1">
       <ShoppingBag size={19} />
       <span className="text-xs tabular-nums">
         {store?.state.basket.reduce((n, l) => n + l.quantity, 0) ?? 0}

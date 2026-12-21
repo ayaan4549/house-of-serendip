@@ -223,7 +223,12 @@ function SupplierDetail({ id, onChanged }: { id: string; onChanged: () => Promis
         <h4 className="font-medium">Product submissions</h4>
         {d.submissions.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
         {d.submissions.map((s) => (
-          <Submission key={s.id} s={s} run={run} />
+          <Submission
+            key={s.id}
+            s={s}
+            run={run}
+            currency={d.agreements.find((a) => a.signedAt)?.currency ?? null}
+          />
         ))}
       </section>
 
@@ -305,7 +310,15 @@ function AgreementSection({ d, id, run }: { d: Detail; id: string; run: Run }) {
   );
 }
 
-function Submission({ s, run }: { s: Detail["submissions"][number]; run: Run }) {
+function Submission({
+  s,
+  run,
+  currency,
+}: {
+  s: Detail["submissions"][number];
+  run: Run;
+  currency: string | null;
+}) {
   const [agreed, setAgreed] = useState((s.proposedMinor / 100).toFixed(2));
   const [reason, setReason] = useState("");
   const [thumbs, setThumbs] = useState<string[]>([]);
@@ -342,10 +355,22 @@ function Submission({ s, run }: { s: Detail["submissions"][number]; run: Run }) 
           />
         ))}
       </div>
+      {open && currency && currency !== s.currency && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          The supplier proposed {s.currency}, but their signed agreement is in {currency}. Enter the
+          agreed price in {currency}.
+        </p>
+      )}
+      {open && !currency && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Approval needs a signed agreement first.
+        </p>
+      )}
       {open && (
         <div className="mt-2 grid gap-2 sm:grid-cols-[160px_1fr]">
           <Input
-            aria-label="Agreed supplier price"
+            aria-label={`Agreed supplier price in ${currency ?? "agreement currency"}`}
+            placeholder={currency ?? ""}
             inputMode="decimal"
             value={agreed}
             onChange={(e) => setAgreed(e.target.value)}
@@ -374,7 +399,7 @@ function Submission({ s, run }: { s: Detail["submissions"][number]; run: Run }) 
                 )
               }
             >
-              Approve at this agreed price
+              {`Approve at ${currency ?? ""} ${agreed}`.replace("  ", " ")}
             </Button>
             <Button
               size="sm"

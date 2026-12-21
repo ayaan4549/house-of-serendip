@@ -21,7 +21,9 @@ export const Route = createFileRoute("/shop/$slug")({
   },
   head: ({ loaderData }) => {
     const title = loaderData?.product
-      ? `${loaderData.product.name} (Showcase example) — House of Serendip`
+      ? loaderData.product.mode === "verified"
+        ? `${loaderData.product.name} — House of Serendip`
+        : `${loaderData.product.name} (Showcase example) — House of Serendip`
       : "Showcase example — House of Serendip";
     const description = loaderData?.product?.short ?? "A showcase example from House of Serendip.";
     return {
@@ -78,8 +80,9 @@ function ProductDetail({ product }: { product: Product }) {
   const maker = findMaker(catalogue, product.makerId);
   const demo = useOptionalRetail();
   const [selected, setSelected] = useState(0);
+  const showcase = product.mode !== "verified";
   const photos = product.gallery ?? [
-    { src: product.image, label: product.name + " — illustrative image" },
+    { src: product.image, label: product.name + (showcase ? " — illustrative image" : "") },
   ];
   const photo = photos[selected] ?? photos[0]!;
   const currentPrice = demo
@@ -104,7 +107,7 @@ function ProductDetail({ product }: { product: Product }) {
             className="aspect-[4/5] w-full object-contain"
             fetchPriority="high"
           />
-          <ShowcaseBadge className="absolute left-3 top-3" />
+          {showcase && <ShowcaseBadge className="absolute left-3 top-3" />}
         </div>
         {photos.length > 1 && (
           <div className="grid grid-cols-4 gap-2">
@@ -136,19 +139,30 @@ function ProductDetail({ product }: { product: Product }) {
         <h1 className="mt-3 text-4xl leading-tight md:text-5xl">{product.name}</h1>
         {product.makerBrand && (
           <p className="mt-2 font-medium text-muted-foreground">
-            {product.makerBrand} · {product.makerRegion} · Showcase example
+            {[product.makerBrand, product.makerRegion, showcase ? "Showcase example" : null]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         )}
         <p className="mt-3 text-2xl font-medium">
           {formatGBP(currentPrice)}{" "}
-          <span className="text-sm font-normal text-muted-foreground">illustrative price</span>
+          {showcase && (
+            <span className="text-sm font-normal text-muted-foreground">illustrative price</span>
+          )}
         </p>
         <p className="mt-5 leading-relaxed text-muted-foreground">{product.description}</p>
 
-        <Notice title="Showcase example — simulated shopping only" className="mt-6">
-          The image is illustrative, not a photo of actual stock. No real orders or payments are
-          taken.
-        </Notice>
+        {showcase ? (
+          <Notice title="Showcase example — simulated shopping only" className="mt-6">
+            The image is illustrative, not a photo of actual stock. No real orders or payments are
+            taken.
+          </Notice>
+        ) : (
+          <Notice title="Ordering now, paying later" className="mt-6">
+            Online payment is not open yet. Your order reserves the item and we contact you to
+            arrange payment and delivery.
+          </Notice>
+        )}
 
         {catalogue.source === "database" && product.mode === "verified" ? (
           <LiveProductActions product={product} />
@@ -157,9 +171,12 @@ function ProductDetail({ product }: { product: Product }) {
         )}
         <h2 className="mt-8 text-2xl">Product details</h2>
         <p className="mt-2 text-muted-foreground">
-          {product.dimensions
-            ? product.dimensions + " · " + product.colours + " · Demonstration details"
-            : "Standard illustrative variant · Exact size, finish and dimensions to be verified with a real maker before sale."}
+          {!showcase
+            ? [product.dimensions, product.colours].filter(Boolean).join(" · ") ||
+              "Handmade, so size and finish vary slightly from piece to piece."
+            : product.dimensions
+              ? product.dimensions + " · " + product.colours + " · Demonstration details"
+              : "Standard illustrative variant · Exact size, finish and dimensions to be verified with a real maker before sale."}
         </p>
         <h2 className="mt-8 text-2xl">Materials</h2>
         <ul className="mt-2 list-disc pl-5 text-muted-foreground">
@@ -181,7 +198,8 @@ function ProductDetail({ product }: { product: Product }) {
           <>
             <h2 className="mt-8 text-2xl">Maker story</h2>
             <p className="mt-2 text-sm font-medium">
-              {maker.title} · {maker.region} · Showcase example, not a real partner
+              {maker.title} · {maker.region}
+              {maker.mode === "demo" ? " · Showcase example, not a real partner" : ""}
             </p>
             <p className="mt-2 text-muted-foreground">{maker.story}</p>
           </>
@@ -189,7 +207,9 @@ function ProductDetail({ product }: { product: Product }) {
 
         <h2 className="mt-8 text-2xl">Delivery</h2>
         <p className="mt-2 text-muted-foreground">
-          {DELIVERY_TARGET}. This is our target for a future service, not available today.
+          {showcase
+            ? `${DELIVERY_TARGET}. This is our target for a future service, not available today.`
+            : "UK delivery is confirmed with you, with tracking, when we arrange payment."}
         </p>
       </div>
       <section className="md:col-span-2">
