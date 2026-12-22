@@ -35,7 +35,9 @@ describe("public catalogue", () => {
     }
   });
   it("validates malformed query values and caps input", () => {
-    expect(parseFilters({ category: "unknown", q: [], sort: "bad" })).toEqual({
+    // Collections live in the database, so a well-formed address is kept (it simply shows no products).
+    expect(parseFilters({ category: "coconut-shell-crafts" }).category).toBe("coconut-shell-crafts");
+    expect(parseFilters({ category: "../Bad Value!", q: [], sort: "bad" })).toEqual({
       category: "all",
       q: "",
       sort: "featured",

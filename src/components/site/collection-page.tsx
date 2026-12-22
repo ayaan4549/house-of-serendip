@@ -9,13 +9,27 @@ import type { CatalogueFilters } from "@/modules/catalogue/catalogue";
 import { CatalogueResults } from "./catalogue-results";
 type Props = {
   collection: Collection;
+  /** Visible subcollections of this collection. */
+  children?: readonly Collection[];
+  /** The collection this one sits under, if it is a subcollection. */
+  parent?: Collection | undefined;
   products: readonly Product[];
   makers: readonly Maker[];
   filters: CatalogueFilters;
   update: (changes: Partial<CatalogueFilters>) => void;
 };
-export function CollectionPage({ collection, products, makers, filters, update }: Props) {
+export function CollectionPage({
+  collection,
+  children = [],
+  parent,
+  products,
+  makers,
+  filters,
+  update,
+}: Props) {
   const copy = collectionCopy(collection);
+  // The art collection has its own detailed "coming soon" content; every other collection is generic.
+  const art = collection.slug === "hand-painted-art";
   const demo = useOptionalRetail();
   const upcoming =
     collection.status === "upcoming" &&
@@ -38,6 +52,19 @@ export function CollectionPage({ collection, products, makers, filters, update }
           Collections
         </Link>
         <span aria-hidden="true">/</span>
+        {parent && (
+          <>
+            <Link
+              to="/collections/$slug"
+              params={{ slug: parent.slug }}
+              search={{ q: "", sort: "featured" }}
+              className="underline"
+            >
+              {collectionCopy(parent).title}
+            </Link>
+            <span aria-hidden="true">/</span>
+          </>
+        )}
         <span aria-current="page">{copy.title}</span>
       </nav>
       <section className="bg-teal-deep text-primary-foreground">
@@ -68,20 +95,52 @@ export function CollectionPage({ collection, products, makers, filters, update }
             <div className="flex min-h-[280px] items-center justify-center border-t border-gold/30 bg-primary p-8 md:border-l md:border-t-0">
               <div className="flex aspect-[4/3] w-full max-w-md flex-col items-center justify-center border border-gold/50 p-6 text-center">
                 <p className="eyebrow text-gold">In preparation</p>
-                <p className="mt-3 font-serif text-3xl">Awaiting original artwork</p>
+                <p className="mt-3 font-serif text-3xl">
+                  {art ? "Awaiting original artwork" : "Photographs coming soon"}
+                </p>
                 <p className="mt-3 max-w-xs text-sm text-primary-foreground/90">
-                  No images of available art until verified works are received.
+                  {art
+                    ? "No images of available art until verified works are received."
+                    : "Pictures will be added once verified pieces have been received."}
                 </p>
               </div>
             </div>
           )}
         </div>
       </section>
+      {children.length > 0 && (
+        <section className="mx-auto max-w-7xl px-5 pt-12 lg:px-8">
+          <h2 className="text-3xl">In this collection</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {children.map((c) => (
+              <Link
+                key={c.slug}
+                to="/collections/$slug"
+                params={{ slug: c.slug }}
+                search={{ q: "", sort: "featured" }}
+                className="group flex items-center justify-between border bg-card p-4"
+              >
+                <span>
+                  <span className="block font-serif text-xl">{collectionCopy(c).title}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {c.status === "upcoming" ? "Coming soon" : collectionCopy(c).introduction}
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-        <h2 className="text-4xl">{upcoming ? "Original artworks" : "Explore the collection"}</h2>
+        <h2 className="text-4xl">
+          {upcoming ? (art ? "Original artworks" : "Coming soon") : "Explore the collection"}
+        </h2>
         <p className="mt-3 text-muted-foreground">
           {upcoming
-            ? "No products or stock are listed yet."
+            ? art
+              ? "No products or stock are listed yet."
+              : "New pieces arriving soon. We add pieces once they have been checked and received in the UK."
             : products.some((p) => p.mode === "demo")
               ? "Pieces marked “Showcase example” are illustrative and not available stock."
               : "Every piece is handmade, so each one varies slightly."}
@@ -94,7 +153,7 @@ export function CollectionPage({ collection, products, makers, filters, update }
           upcoming={upcoming}
         />
       </section>
-      {upcoming && (
+      {upcoming && art && (
         <section className="bg-secondary/50">
           <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
             <h2 className="text-3xl">What you will be able to discover</h2>
@@ -117,10 +176,14 @@ export function CollectionPage({ collection, products, makers, filters, update }
       )}
       <section className="border-y bg-card">
         <div className="mx-auto max-w-7xl px-5 py-12 lg:px-8">
-          <h2 className="text-3xl">{upcoming ? "Our future artists" : "Behind the craft"}</h2>
+          <h2 className="text-3xl">
+            {upcoming ? (art ? "Our future artists" : "Our makers") : "Behind the craft"}
+          </h2>
           <p className="mt-3 max-w-2xl text-muted-foreground">
             {upcoming
-              ? "Verified artists will be introduced with their permission. No artist profiles are available yet."
+              ? art
+                ? "Verified artists will be introduced with their permission. No artist profiles are available yet."
+                : "Makers will be introduced with their permission once their pieces arrive."
               : makers.some((m) => m.mode === "demo")
                 ? "Studio examples marked “Illustrative example” show the type of craft we feature; they are not real partners."
                 : "The makers behind this collection, shared with their consent."}

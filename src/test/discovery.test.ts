@@ -26,12 +26,20 @@ describe("public discovery boundaries", () => {
       "/shop",
       "/shop/example",
       "/api",
-      "/collections/unknown",
+      "/collections/../admin",
+      "/collections/",
     ]) {
       expect(publicPath(p)).toBe(false);
       expect(sitemapXml()).not.toContain("houseofserendip.com" + p + "</loc>");
     }
     for (const p of PUBLIC_PATHS) expect(publicPath(p)).toBe(true);
+  });
+  it("lists every visible collection from the database in the sitemap", () => {
+    const xml = sitemapXml(["batik", "coconut-shell-crafts", "lace-embroidery"]);
+    expect(xml).toContain("houseofserendip.com/collections/coconut-shell-crafts</loc>");
+    expect(xml).toContain("houseofserendip.com/about</loc>");
+    expect(xml).not.toContain("/collections/handloom</loc>");
+    expect(publicPath("/collections/coconut-shell-crafts")).toBe(true);
   });
   it("is closed by default and advertises only public paths when enabled", () => {
     expect(robotsText(false)).toBe("User-agent: *\nDisallow: /\n");

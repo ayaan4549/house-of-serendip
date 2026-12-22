@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import type { Product } from "@/data/products";
 import { useCollections } from "@/modules/catalogue/catalogue-context";
-import { collectionCopy } from "@/modules/catalogue/collections";
+import { collectionCopy, collectionFamily } from "@/modules/catalogue/collections";
 import {
   browseCatalogue,
   PRICE_BANDS,
@@ -29,11 +29,22 @@ export function CatalogueResults({
   upcoming = false,
 }: Props) {
   const demo = useOptionalRetail();
-  const CATEGORIES = useCollections().map((c) => ({ id: c.id, name: collectionCopy(c).title }));
+  const all = useCollections();
+  const CATEGORIES = all.map((c) => {
+    const parent = c.parentSlug ? all.find((x) => x.slug === c.parentSlug) : undefined;
+    return {
+      id: c.id,
+      name: (parent ? `${collectionCopy(parent).title} › ` : "") + collectionCopy(c).title,
+    };
+  });
+  const family = filters.category === "all" ? undefined : collectionFamily(all, filters.category);
+  const inCategory = (p: { category: string }) =>
+    filters.category === "all" ||
+    (family ? family.has(p.category) : p.category === filters.category);
   const combined = [...products, ...(demo ? submittedProducts(demo.state) : [])];
   const [draft, setDraft] = useState(filters.q);
   useEffect(() => setDraft(filters.q), [filters.q]);
-  const visible = browseCatalogue(filters, combined);
+  const visible = browseCatalogue(filters, combined, family);
   function clear() {
     setDraft("");
     update({
@@ -47,16 +58,12 @@ export function CatalogueResults({
     });
   }
   const materialOptions = [
-    ...new Set(
-      combined
-        .filter((p) => filters.category === "all" || p.category === filters.category)
-        .flatMap((p) => p.materials),
-    ),
+    ...new Set(combined.filter(inCategory).flatMap((p) => p.materials)),
   ].sort();
   const artisanOptions = [
     ...new Set(
       combined
-        .filter((p) => filters.category === "all" || p.category === filters.category)
+        .filter(inCategory)
         .map((p) => p.makerBrand)
         .filter((b): b is string => !!b),
     ),
@@ -222,7 +229,9 @@ export function CatalogueResults({
           </h3>
           <p className="mx-auto mt-3 max-w-lg text-muted-foreground">
             {upcoming
-              ? "No verified artworks are available. Original pieces will appear here only once their details and provenance are confirmed."
+              ? filters.category === "hand-painted-art"
+                ? "No verified artworks are available. Original pieces will appear here only once their details and provenance are confirmed."
+                : "No pieces are listed yet. They will appear here once they have been checked and received in the UK."
               : products.length
                 ? "Try a different search or material."
                 : "We are preparing our first handmade pieces from Sri Lankan artisans. Please check back soon."}

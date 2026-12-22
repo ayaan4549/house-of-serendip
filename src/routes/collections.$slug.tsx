@@ -1,6 +1,10 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { CollectionPage } from "@/components/site/collection-page";
-import { collectionCopy } from "@/modules/catalogue/collections";
+import {
+  collectionCopy,
+  collectionFamily,
+  visibleCollections,
+} from "@/modules/catalogue/collections";
 import { parseFilters, type CatalogueFilters } from "@/modules/catalogue/catalogue";
 import { publicCatalogue } from "@/modules/catalogue/repository";
 export const Route = createFileRoute("/collections/$slug")({
@@ -21,12 +25,21 @@ export const Route = createFileRoute("/collections/$slug")({
     const catalogue = await publicCatalogue.all();
     const collection = await publicCatalogue.collection(params.slug);
     if (!collection) throw notFound();
+    const visible = visibleCollections(catalogue.collections);
+    // Products from this collection and its published subcollections.
+    const family = collectionFamily(visible, collection.slug);
+    const published = new Set(visible.filter((c) => c.status === "published").map((c) => c.slug));
     const products =
       collection.status === "published"
-        ? catalogue.products.filter((p) => p.category === collection.id)
+        ? catalogue.products.filter((p) => family.has(p.category) && published.has(p.category))
         : [];
-    const makers = catalogue.makers.filter((m) => collection.makerIds.includes(m.id));
-    return { collection, products, makers };
+    const makerIds = new Set(visible.filter((c) => family.has(c.slug)).flatMap((c) => c.makerIds));
+    const makers = catalogue.makers.filter((m) => makerIds.has(m.id));
+    const children = visible.filter((c) => c.parentSlug === collection.slug);
+    const parent = collection.parentSlug
+      ? visible.find((c) => c.slug === collection.parentSlug)
+      : undefined;
+    return { collection, products, makers, children, parent };
   },
   head: ({ loaderData }) => {
     if (!loaderData)
@@ -39,7 +52,7 @@ export const Route = createFileRoute("/collections/$slug")({
     const { collection } = loaderData;
     const copy = collectionCopy(collection);
     const title = copy.title + " Collection — House of Serendip";
-    const description = copy.description + " Development preview; no orders or payments.";
+    const description = copy.description;
     return {
       meta: [
         { title },

@@ -87,7 +87,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
   beforeAll(async () => {
     const { runPendingMigrations } = await import("@/server/migrations");
     const applied = await runPendingMigrations();
-    expect(applied.length).toBe(13);
+    expect(applied.length).toBe(14);
     const { db } = await import("@/server/db");
     const platform = randomUUID();
     await db().exec(
@@ -856,6 +856,266 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       "staff invite → password + authenticator; wrong code refused, correct code signs in; assisted recovery needs head approval, new code works; finance summary revenue £222.00, cost of sales £126.50, gross profit £95.50, expenses £75.00 (incl. £50 partner fee), net profit £20.50; reconciliation, executive and operations dashboards load; officer/artisan/customer/warehouse refused restricted actions; artisan and ops wording present in English, Sinhala and Tamil",
     );
     // Print the acceptance log.
+    (await import("node:fs")).writeFileSync(
+      process.env["HOS_E2E_LOG"] ?? "/tmp/hos-e2e-log.txt",
+      log.join("\n") + "\n",
+    );
+  });
+
+  it("10. Collections: new collections, subcollections, reorder, safeguards, storefront, submissions and sitemap", async () => {
+    const cat = await import("@/server/catalogue");
+    const { db } = await import("@/server/db");
+    const admin0 = await cat.adminCatalogue();
+    const slugs = admin0.collections.map((c) => c.slug);
+    for (const s of [
+      "coconut-shell-crafts",
+      "coir-natural-fibre",
+      "traditional-masks",
+      "brass-metalwork",
+      "lace-embroidery",
+      "paper-stationery",
+      "bags-accessories",
+      "gifts-gift-sets",
+    ])
+      expect(slugs).toContain(s);
+    expect(admin0.collections.filter((c) => c.products > 0).map((c) => c.slug)).toEqual(["batik"]);
+    const sub = await cat.createCollection(U("owner"), {
+      title: "Coconut Shell Bowls",
+      slug: "",
+      introduction: "Bowls",
+      description: "Bowls shaped from coconut shell.",
+      status: "upcoming",
+      parentSlug: "coconut-shell-crafts",
+    });
+    expect(sub).toBe("coconut-shell-bowls");
+    await expect(
+      cat.createCollection(U("owner"), {
+        title: "Coconut Shell Bowls",
+        slug: "",
+        introduction: "x",
+        description: "x",
+        status: "draft",
+        parentSlug: "",
+      }),
+    ).rejects.toThrow(/already uses/);
+    await expect(
+      cat.saveCollection(U("owner"), "coconut-shell-crafts", {
+        title: "Coconut Shell Crafts",
+        introduction: "x",
+        description: "x",
+        status: "upcoming",
+        parentSlug: "coconut-shell-bowls",
+      }),
+    ).rejects.toThrow(/inside itself/);
+    await expect(
+      cat.saveCollection(U("owner"), "coconut-shell-crafts", {
+        title: "Coconut Shell Crafts",
+        introduction: "Shaped from the coconut palm",
+        description: "x",
+        status: "archived",
+      }),
+    ).rejects.toThrow(/subcollections/);
+    const before = (await cat.adminCatalogue()).collections.map((c) => c.slug);
+    await cat.moveCollection(U("owner"), "gifts-gift-sets", "up");
+    const after = (await cat.adminCatalogue()).collections.map((c) => c.slug);
+    expect(after.indexOf("gifts-gift-sets")).toBe(before.indexOf("gifts-gift-sets") - 1);
+    await cat.setCollectionImage(U("owner"), "traditional-masks", PHOTO);
+    const pub = await cat.publicCatalogue();
+    const bowls = pub!.collections.find((c) => c.slug === "coconut-shell-bowls")!;
+    expect(bowls).toMatchObject({ parentSlug: "coconut-shell-crafts", status: "upcoming" });
+    expect(pub!.collections.find((c) => c.slug === "traditional-masks")!.image).toMatch(/media/);
+    const { collectionFamily, topCollections } = await import("@/modules/catalogue/collections");
+    expect([...collectionFamily(pub!.collections, "coconut-shell-crafts")]).toEqual([
+      "coconut-shell-crafts",
+      "coconut-shell-bowls",
+    ]);
+    expect(topCollections(pub!.collections).map((c) => c.slug)).not.toContain(
+      "coconut-shell-bowls",
+    );
+    // New, empty collections show no products (coming soon), and no fictional records were created.
+    expect(pub!.products.filter((p) => p.category !== "batik")).toHaveLength(0);
+    const [n] = await db().rows<{ n: number }>("SELECT COUNT(*) AS n FROM products");
+    expect(Number(n!.n)).toBe(1);
+    const dash = await (await import("@/server/suppliers")).supplierDashboard(U("artisan"));
+    expect(dash.collections.map((c) => c.title)).toContain(
+      "Coconut Shell Crafts › Coconut Shell Bowls",
+    );
+    const { sitemapXml } = await import("@/lib/discovery");
+    const xml = sitemapXml(
+      pub!.collections
+        .filter((c) => c.status !== "archived" && c.status !== "draft")
+        .map((c) => c.slug),
+    );
+    expect(xml).toContain("/collections/coconut-shell-bowls</loc>");
+    expect(xml).toContain("/collections/lace-embroidery</loc>");
+    pass(
+      "8 new collections present (empty, coming soon; no products, prices or suppliers created); subcollection created with an automatic web address; duplicate address, nesting a collection inside its own subcollection and archiving a parent with visible subcollections all refused; reorder works; cover picture saved; storefront gets parent links, family filtering and top-level navigation; artisan form shows 'Coconut Shell Crafts › Coconut Shell Bowls'; sitemap lists new collections",
+    );
+  });
+
+  it("11. Artisan self-registration online, approval, and a second artisan supplying the same collection", async () => {
+    const sup = await import("@/server/suppliers");
+    const auth = await import("@/server/auth");
+    const cat = await import("@/server/catalogue");
+    const { db } = await import("@/server/db");
+    const profile = {
+      displayName: "Test Weaver Two",
+      legalName: "Test Weaver Two",
+      tradingName: "",
+      brandName: "",
+      district: "Kandy",
+      phone: "+94 77 000 0000",
+      craft: "Batik",
+      registrationRef: "",
+      story: "",
+      locale: "ta",
+      publicConsent: false,
+    };
+    await expect(sup.registerSupplier("weaver2@e2e.invalid", "short", profile)).rejects.toThrow(
+      /12 characters/,
+    );
+    await sup.registerSupplier("weaver2@e2e.invalid", "Weaver-password-2026", profile, {
+      nic: "198561234567",
+      dob: "1985-04-21",
+      fullName: "Test Weaver Two",
+    });
+    await db().exec(
+      "UPDATE accounts SET email_verified_at = UTC_TIMESTAMP(6) WHERE email = 'weaver2@e2e.invalid'",
+    );
+    const w = (await auth.login("weaver2@e2e.invalid", "Weaver-password-2026", "", "e2e")).user;
+    expect(w.role).toBe("supplier");
+    await expect(
+      sup.submitProduct(w, {
+        title: "x",
+        description: "x",
+        collection: "batik",
+        materials: "",
+        dimensions: "",
+        proposedMinor: 900,
+        currency: "GBP",
+        quantity: 1,
+      }),
+    ).rejects.toThrow();
+    await expect(sup.submitApplication(w, false)).rejects.toThrow(/document/);
+    await sup.uploadVerificationDocument(w, "National identity card", PHOTO);
+    await sup.submitApplication(w, false);
+    await expect(
+      sup.decideSupplier(U("owner"), w.organisationId, "approve", "", false),
+    ).rejects.toThrow(/Verify this artisan's identity/);
+    await (
+      await import("@/server/srilanka")
+    ).verifyIdentity(
+      U("slhead"),
+      w.id,
+      "verified",
+      "NIC checked against uploaded document and video call",
+      "",
+    );
+    await sup.decideSupplier(U("owner"), w.organisationId, "approve", "", false);
+    await sup.createAgreement(U("owner"), w.organisationId, {
+      arrangement: "consignment",
+      currency: "GBP",
+      effectiveFrom: "2026-12-01",
+      terms: "Consignment supply (local test).",
+    });
+    const [ag] = await db().rows<{ id: string }>(
+      "SELECT id FROM agreement_versions WHERE artisan_id = ?",
+      [w.organisationId],
+    );
+    await sup.acceptAgreement(w, ag!.id);
+    const pid = await sup.submitProduct(w, {
+      title: "Test batik cushion cover",
+      description: "Batik cushion cover (local test).",
+      collection: "batik",
+      materials: "Cotton",
+      dimensions: "45 x 45 cm",
+      proposedMinor: 1500,
+      currency: "GBP",
+      quantity: 5,
+    });
+    const [sub] = await db().rows<{ id: string }>(
+      "SELECT id FROM supplier_product_submissions WHERE product_id = ?",
+      [pid],
+    );
+    await sup.decideSubmission(U("owner"), sub!.id, "approve", "", 1400);
+    const batik = (await cat.adminCatalogue()).collections.find((c) => c.slug === "batik")!;
+    expect(batik).toMatchObject({ products: 2, artisans: 2 });
+    const prods = (await cat.adminCatalogue()).products.filter((p) => p.collection === "batik");
+    expect(new Set(prods.map((p) => p.id)).size).toBe(2);
+    expect(new Set(prods.map((p) => p.artisanId)).size).toBe(2);
+    // Each artisan sees only their own products.
+    const d1 = await sup.supplierDashboard(w);
+    expect(JSON.stringify(d1)).not.toContain("Test batik scarf");
+    pass(
+      "online self-registration (weak password refused; NIC and date of birth captured); cannot submit products before approval; application refused until an ID document is uploaded, then submitted; approval refused until the Sri Lanka team verifies identity, then approved; agreement accepted; product approved at its own £14.00 rate; batik now has 2 products from 2 artisans with separate product IDs; each artisan sees only their own products",
+    );
+  });
+
+  it("12. Returns, stock adjustments, stock count, refunds in reports and supplier settlement corrections", async () => {
+    const orders = await import("@/server/orders");
+    const ops = await import("@/server/operations");
+    const fin = await import("@/server/finance");
+    const { db } = await import("@/server/db");
+    const lot = ctx["lot"]!;
+    const bal = async () =>
+      (
+        await db().rows<{
+          available_qty: string;
+          sold_qty: string;
+          returned_qty: string;
+          damaged_qty: string;
+          missing_qty: string;
+        }>(
+          "SELECT available_qty, sold_qty, returned_qty, damaged_qty, missing_qty FROM lot_balances WHERE lot_id = ?",
+          [lot],
+        )
+      )[0]!;
+    const b0 = await bal();
+    await expect(
+      orders.recordReturn(U("warehouse"), ctx["order"]!, ctx["slug"]!, 3, true),
+    ).rejects.toThrow(/more than was sold/);
+    await orders.recordReturn(U("warehouse"), ctx["order"]!, ctx["slug"]!, 1, true);
+    const b1 = await bal();
+    expect(Number(b1.available_qty)).toBe(Number(b0.available_qty) + 1);
+    expect(Number(b1.sold_qty)).toBe(Number(b0.sold_qty) - 1);
+    // Supplier earning reversed: a £10.00 deduction for the artisan.
+    const [ded] = await db().rows<{ s: string }>(
+      "SELECT SUM(signed_minor) AS s FROM ledger_entries WHERE artisan_id = ? AND kind = 'deduction'",
+      [ctx["artisanOrg"]!],
+    );
+    expect(Number(ded!.s)).toBe(-1000);
+    await expect(ops.adjustStock(U("warehouse"), lot, "damaged", 1, "")).rejects.toThrow(/reason/);
+    await ops.adjustStock(U("warehouse"), lot, "damaged", 1, "Cracked in storage (test)");
+    const b2 = await bal();
+    expect(Number(b2.damaged_qty)).toBe(Number(b1.damaged_qty) + 1);
+    await ops.countStock(U("warehouse"), lot, Number(b2.available_qty));
+    const rec = await fin.reconcile(U("finance"));
+    expect(rec.ok).toBe(true);
+    const month = new Date().toISOString().slice(0, 7);
+    const sum = await fin.financeSummary(U("finance"), `${month}-01`, `${month}-31`);
+    expect(sum).toMatchObject({ returnsMinor: 3000, revenueMinor: 19200 });
+    // The deduction carries into the next settlement (the earlier settlement was already paid).
+    await expect(
+      fin.createSettlement(U("finance"), ctx["artisanOrg"]!, "GBP", month),
+    ).rejects.toThrow(/carried into the next month/);
+    // Next month: the −£10.00 correction is netted against that month's earnings automatically.
+    const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1))
+      .toISOString()
+      .slice(0, 7);
+    const batch = await fin.createSettlement(U("finance"), ctx["artisanOrg"]!, "GBP", next);
+    const [t] = await db().rows<{ t: string }>(
+      "SELECT SUM(le.signed_minor) AS t FROM settlement_lines sl JOIN ledger_entries le ON le.id = sl.ledger_id WHERE sl.batch_id = ?",
+      [batch],
+    );
+    expect(Number(t!.t)).toBe(-1000);
+    const outcome =
+      "same-month re-settlement refused with a clear message; next month's settlement carries the −£10.00 correction";
+    log.push(`INFO settlement correction: ${outcome}`);
+    const liab = await fin.supplierLiabilities();
+    log.push(`INFO supplier balances after return: ${JSON.stringify(liab)}`);
+    pass(
+      `return over the sold quantity refused; 1 unit returned and restocked (available +1, sold −1); artisan earning reversed (−£10.00); adjustment without a reason refused; damage adjustment recorded; stock count matches; reconciliation clean; finance summary shows £30.00 returns (revenue £192.00); ${outcome}`,
+    );
     (await import("node:fs")).writeFileSync(
       process.env["HOS_E2E_LOG"] ?? "/tmp/hos-e2e-log.txt",
       log.join("\n") + "\n",

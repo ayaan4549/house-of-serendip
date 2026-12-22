@@ -3,6 +3,7 @@ import { CATEGORIES, PRODUCTS, type CategoryId, type Product } from "@/data/prod
 export const SORTS = ["featured", "price-low", "price-high", "name"] as const;
 export type CatalogueSort = (typeof SORTS)[number];
 export type CatalogueFilters = {
+  /** A collection slug (any collection in the database) or "all". */
   category: CategoryId | "all";
   q: string;
   sort: CatalogueSort;
@@ -28,9 +29,14 @@ export function parseFilters(
   },
 ): CatalogueFilters {
   return {
-    category: CATEGORIES.some((c) => c.id === input.category)
-      ? (input.category as CategoryId)
-      : "all",
+    // Collections are managed in Super Admin, so any well-formed collection address is accepted here;
+    // an unknown one simply shows no products.
+    category:
+      typeof input.category === "string" &&
+      (CATEGORIES.some((c) => c.id === input.category) ||
+        /^[a-z0-9][a-z0-9-]{0,119}$/.test(input.category))
+        ? (input.category as CategoryId)
+        : "all",
     ...(typeof input.material === "string" && input.material.trim()
       ? { material: input.material.trim().slice(0, 100) }
       : {}),
@@ -50,14 +56,19 @@ export function parseFilters(
 export function browseCatalogue(
   filters: CatalogueFilters,
   products: readonly Product[] = PRODUCTS,
+  /** The chosen collection plus its subcollections; defaults to the collection alone. */
+  family?: ReadonlySet<string>,
 ): Product[] {
+  const inCategory = (p: Product) =>
+    filters.category === "all" ||
+    (family ? family.has(p.category) : p.category === filters.category);
   const query = filters.q.toLocaleLowerCase("en-GB").split(/\s+/).filter(Boolean);
   const result = products.filter((p) => {
     const haystack = [p.name, p.short, p.category, p.makerBrand ?? "", ...p.materials]
       .join(" ")
       .toLocaleLowerCase("en-GB");
     return (
-      (filters.category === "all" || p.category === filters.category) &&
+      inCategory(p) &&
       (!filters.material || p.materials.includes(filters.material)) &&
       (!filters.artisan || p.makerBrand === filters.artisan) &&
       (!filters.price ||

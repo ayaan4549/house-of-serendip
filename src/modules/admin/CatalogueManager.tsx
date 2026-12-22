@@ -9,6 +9,9 @@ import {
   importShowcaseCatalogue,
   removeCatalogueImage,
   saveCatalogueCollection,
+  createCatalogueCollection,
+  moveCatalogueCollection,
+  setCatalogueCollectionImage,
   saveCatalogueProduct,
   setCataloguePrice,
   setCatalogueProductStatus,
@@ -326,7 +329,8 @@ function ProductEditor({
           >
             {data.collections.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.title}
+                {collectionLabel(data.collections, c)}
+                {c.status === "archived" ? " (archived)" : ""}
               </option>
             ))}
           </select>
@@ -536,86 +540,258 @@ function ProductEditor({
   );
 }
 
+type Col = Data["collections"][number];
+/** Collections in tree order (parents first, children indented under them). */
+function collectionTree(cols: readonly Col[]): { c: Col; depth: number }[] {
+  const out: { c: Col; depth: number }[] = [];
+  const slugs = new Set(cols.map((c) => c.slug));
+  const walk = (parent: string | null, depth: number) => {
+    for (const c of cols.filter((x) =>
+      parent ? x.parentSlug === parent : !x.parentSlug || !slugs.has(x.parentSlug),
+    )) {
+      out.push({ c, depth });
+      walk(c.slug, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+const collectionLabel = (cols: readonly Col[], c: Col): string => {
+  const parent = c.parentSlug ? cols.find((x) => x.slug === c.parentSlug) : undefined;
+  return parent ? `${collectionLabel(cols, parent)} › ${c.title}` : c.title;
+};
+const STATUS_HELP: Record<string, string> = {
+  published: "Published — shown in the shop",
+  upcoming: "Coming soon — shown, products hidden",
+  draft: "Draft — hidden",
+  archived: "Archived — hidden",
+};
+
 function Collections({ data, onChanged }: { data: Data; onChanged: () => Promise<void> }) {
   const [open, setOpen] = useState<string | null>(null);
-  const c = data.collections.find((x) => x.slug === open);
-  const [form, setForm] = useState({
-    title: "",
-    introduction: "",
-    description: "",
-    status: "published",
-  });
+  const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  useEffect(() => {
-    if (c)
-      setForm({
-        title: c.title,
-        introduction: c.introduction,
-        description: c.description,
-        status: c.status,
-      });
-  }, [c]);
+  const tree = collectionTree(data.collections);
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    setNote(null);
+    try {
+      await work();
+      setNote(done);
+      await onChanged();
+      return true;
+    } catch (e) {
+      setNote(msg(e));
+      return false;
+    }
+  };
+  const move = (slug: string, direction: "up" | "down") =>
+    run(() => moveCatalogueCollection({ data: { slug, direction } }), "Moved.");
   return (
     <div className="rounded-lg border bg-card p-3">
-      <h4 className="text-sm font-medium">Collections</h4>
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-medium">Collections ({data.collections.length})</h4>
+        <Button size="sm" variant="outline" onClick={() => setAdding(!adding)}>
+          {adding ? "Close" : "New collection"}
+        </Button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Any number of collections and subcollections. Several artisans can supply the same
+        collection; each product keeps its own price, stock and earnings.
+      </p>
+      {adding && (
+        <CollectionForm
+          cols={data.collections}
+          onSave={async (f) => {
+            if (await run(() => createCatalogueCollection({ data: f }), "Collection created."))
+              setAdding(false);
+          }}
+        />
+      )}
+      {note && (
+        <p role="status" className="mt-2 text-xs">
+          {note}
+        </p>
+      )}
+      <ul className="mt-2 divide-y text-sm">
+        {tree.map(({ c, depth }) => (
+          <li key={c.slug} className="py-1.5" style={{ paddingLeft: `${depth * 14}px` }}>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                className="flex-1 text-left underline-offset-2 hover:underline"
+                onClick={() => setOpen(open === c.slug ? null : c.slug)}
+              >
+                {depth > 0 ? "↳ " : ""}
+                {c.title}
+              </button>
+              <span className="text-xs text-muted-foreground">
+                {c.status} · {c.products} products · {c.artisans} artisans
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Move ${c.title} up`}
+                onClick={() => move(c.slug, "up")}
+              >
+                ↑
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Move ${c.title} down`}
+                onClick={() => move(c.slug, "down")}
+              >
+                ↓
+              </Button>
+            </div>
+            {open === c.slug && (
+              <div className="mt-2 space-y-2 rounded border p-2">
+                <CollectionForm
+                  cols={data.collections}
+                  editing={c}
+                  onSave={(f) =>
+                    void run(
+                      () =>
+                        saveCatalogueCollection({
+                          data: {
+                            slug: c.slug,
+                            title: f.title,
+                            introduction: f.introduction,
+                            description: f.description,
+                            status: f.status,
+                            parentSlug: f.parentSlug,
+                          },
+                        }),
+                      "Saved.",
+                    )
+                  }
+                />
+                <label className="block text-xs">
+                  Cover picture (JPEG, PNG or WebP, under 4 MB)
+                  {c.image && (
+                    <img src={c.image} alt="" className="mt-1 h-16 rounded object-cover" />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="mt-1 block"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const base64 = await new Promise<string>((ok, bad) => {
+                        const r = new FileReader();
+                        r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+                        r.onerror = () => bad(new Error("The picture could not be read."));
+                        r.readAsDataURL(file);
+                      });
+                      await run(
+                        () => setCatalogueCollectionImage({ data: { slug: c.slug, base64 } }),
+                        "Cover picture saved.",
+                      );
+                    }}
+                  />
+                </label>
+                <a
+                  className="text-xs underline"
+                  href={`/collections/${c.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View on the website
+                </a>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+type CollectionFormValues = {
+  title: string;
+  slug: string;
+  introduction: string;
+  description: string;
+  status: string;
+  parentSlug: string;
+};
+
+function CollectionForm({
+  cols,
+  editing,
+  onSave,
+}: {
+  cols: readonly Col[];
+  editing?: Col;
+  onSave: (f: CollectionFormValues) => void;
+}) {
+  const [f, setF] = useState<CollectionFormValues>({
+    title: editing?.title ?? "",
+    slug: "",
+    introduction: editing?.introduction ?? "",
+    description: editing?.description ?? "",
+    status: editing?.status ?? "draft",
+    parentSlug: editing?.parentSlug ?? "",
+  });
+  return (
+    <div className="mt-2 space-y-2">
+      <Input
+        aria-label="Collection title"
+        placeholder="Title, e.g. Coconut Shell Crafts"
+        value={f.title}
+        onChange={(e) => setF({ ...f, title: e.target.value })}
+      />
+      {!editing && (
+        <Input
+          aria-label="Web address"
+          placeholder="Web address (optional; made from the title)"
+          value={f.slug}
+          onChange={(e) => setF({ ...f, slug: e.target.value })}
+        />
+      )}
+      <Input
+        aria-label="Collection introduction"
+        placeholder="Short introduction"
+        value={f.introduction}
+        onChange={(e) => setF({ ...f, introduction: e.target.value })}
+      />
+      <Textarea
+        aria-label="Collection description"
+        placeholder="Description (also used for search engines)"
+        rows={3}
+        value={f.description}
+        onChange={(e) => setF({ ...f, description: e.target.value })}
+      />
       <select
-        className="mt-2 w-full rounded-md border bg-background px-2 py-1 text-sm"
-        value={open ?? ""}
-        onChange={(e) => setOpen(e.target.value || null)}
-        aria-label="Edit collection"
+        aria-label="Parent collection"
+        className="w-full rounded-md border bg-background px-2 py-1 text-sm"
+        value={f.parentSlug}
+        onChange={(e) => setF({ ...f, parentSlug: e.target.value })}
       >
-        <option value="">Edit a collection…</option>
-        {data.collections.map((x) => (
-          <option key={x.slug} value={x.slug}>
-            {x.title} ({x.status})
+        <option value="">Top level (no parent)</option>
+        {cols
+          .filter((x) => x.slug !== editing?.slug)
+          .map((x) => (
+            <option key={x.slug} value={x.slug}>
+              Inside: {collectionLabel(cols, x)}
+            </option>
+          ))}
+      </select>
+      <select
+        aria-label="Collection status"
+        className="w-full rounded-md border bg-background px-2 py-1 text-sm"
+        value={f.status}
+        onChange={(e) => setF({ ...f, status: e.target.value })}
+      >
+        {["published", "upcoming", "draft", "archived"].map((st) => (
+          <option key={st} value={st}>
+            {STATUS_HELP[st]}
           </option>
         ))}
       </select>
-      {c && (
-        <div className="mt-3 space-y-2">
-          <Input
-            aria-label="Collection title"
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-          />
-          <Input
-            aria-label="Collection introduction"
-            value={form.introduction}
-            onChange={(e) => setForm({ ...form, introduction: e.target.value })}
-          />
-          <Textarea
-            aria-label="Collection description"
-            rows={4}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-          <select
-            aria-label="Collection status"
-            className="w-full rounded-md border bg-background px-2 py-1 text-sm"
-            value={form.status}
-            onChange={(e) => setForm({ ...form, status: e.target.value })}
-          >
-            {["published", "upcoming", "draft", "archived"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-          <Button
-            size="sm"
-            onClick={async () => {
-              try {
-                await saveCatalogueCollection({ data: { slug: c.slug, ...form } });
-                setNote("Saved.");
-                await onChanged();
-              } catch (e) {
-                setNote(msg(e));
-              }
-            }}
-          >
-            Save collection
-          </Button>
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        </div>
-      )}
+      <Button size="sm" onClick={() => onSave(f)}>
+        {editing ? "Save collection" : "Create collection"}
+      </Button>
     </div>
   );
 }

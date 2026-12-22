@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CatalogueResults } from "@/components/site/catalogue-results";
 import { parseFilters } from "@/modules/catalogue/catalogue";
 import { publicCatalogue } from "@/modules/catalogue/repository";
+import { useCollections } from "@/modules/catalogue/catalogue-context";
 
 export const Route = createFileRoute("/shop/")({
   validateSearch: parseFilters,
@@ -11,6 +12,7 @@ export const Route = createFileRoute("/shop/")({
   component: Shop,
 });
 function Shop() {
+  const collections = useCollections();
   const filters = Route.useSearch();
   const products = Route.useLoaderData();
   const navigate = Route.useNavigate();
@@ -30,7 +32,7 @@ function Shop() {
         update={(changes) => {
           void navigate({ search: (old) => ({ ...old, ...changes }) });
         }}
-        upcoming={filters.category === "hand-painted-art"}
+        upcoming={collections.some((c) => c.slug === filters.category && c.status === "upcoming")}
       />
     </main>
   );

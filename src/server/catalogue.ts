@@ -24,6 +24,24 @@ export const invalidateCatalogue = () => {
 };
 
 // ---------------- helpers ----------------
+let hasParent: boolean | undefined;
+/**
+ * Whether database update 014 (subcollections) is installed. Until it is, collections behave as before
+ * (all top level), so the storefront keeps working between deploying the code and installing the update.
+ */
+export async function collectionsHaveParents(): Promise<boolean> {
+  if (hasParent) return true;
+  const [r] = await db().rows<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'collections' AND COLUMN_NAME = 'parent_id'",
+  );
+  hasParent = Number(r?.n) > 0;
+  return hasParent;
+}
+/** SQL pieces for the parent slug of collection alias `c`. */
+const parentSql = async () =>
+  (await collectionsHaveParents())
+    ? { col: "pc.slug AS parent_slug", join: "LEFT JOIN collections pc ON pc.id = c.parent_id" }
+    : { col: "NULL AS parent_slug", join: "" };
 async function platformOrg(d: Db): Promise<string> {
   const [r] = await d.rows<{ id: string }>(
     "SELECT id FROM organisations WHERE kind = 'platform' ORDER BY created_at LIMIT 1",
@@ -305,9 +323,12 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
     introduction: string;
     description: string;
     image_alt: string | null;
+    parent_slug: string | null;
   }>(
-    `SELECT c.id, c.slug, c.sort_order, c.status, m.storage_key AS hero_key, m.id AS hero_id, t.title, t.introduction, t.description, t.image_alt
-       FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' LEFT JOIN media_assets m ON m.id = c.hero_id`,
+    `SELECT c.id, c.slug, c.sort_order, c.status, m.storage_key AS hero_key, m.id AS hero_id, t.title, t.introduction, t.description, t.image_alt,
+            ${(await parentSql()).col}
+       FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' LEFT JOIN media_assets m ON m.id = c.hero_id
+       ${(await parentSql()).join}`,
   );
   const makers = await db().rows<{
     organisation_id: string;
@@ -372,6 +393,7 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
     collections: cols.map((c) => ({
       id: c.slug as Collection["id"],
       slug: c.slug,
+      ...(c.parent_slug ? { parentSlug: c.parent_slug } : {}),
       order: Number(c.sort_order),
       status: c.status,
       image: c.hero_key ? mediaUrl(c.hero_key, c.hero_id ?? undefined) : undefined,
@@ -456,15 +478,40 @@ export async function adminCatalogue() {
     images: media.get(r.id) ?? [],
     updatedAt: r.updated_at.toISOString(),
   }));
-  const collections = await db().rows<{
-    slug: string;
-    status: string;
-    title: string;
-    introduction: string;
-    description: string;
-  }>(
-    "SELECT c.slug, c.status, t.title, t.introduction, t.description FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' ORDER BY c.sort_order",
-  );
+  const collections = (
+    await db().rows<{
+      slug: string;
+      status: string;
+      title: string;
+      introduction: string;
+      description: string;
+      parent_slug: string | null;
+      sort_order: number;
+      products: string;
+      artisans: string;
+      hero_key: string | null;
+      hero_id: string | null;
+    }>(
+      `SELECT c.slug, c.status, t.title, t.introduction, t.description, ${(await parentSql()).col}, c.sort_order,
+              (SELECT COUNT(*) FROM products p WHERE p.collection_id = c.id) AS products,
+              (SELECT COUNT(DISTINCT p.artisan_id) FROM products p WHERE p.collection_id = c.id) AS artisans,
+              m.storage_key AS hero_key, m.id AS hero_id
+         FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en'
+         ${(await parentSql()).join} LEFT JOIN media_assets m ON m.id = c.hero_id
+        ORDER BY c.sort_order, c.slug`,
+    )
+  ).map((c) => ({
+    slug: c.slug,
+    status: c.status,
+    title: c.title,
+    introduction: c.introduction,
+    description: c.description,
+    parentSlug: c.parent_slug,
+    order: Number(c.sort_order),
+    products: Number(c.products),
+    artisans: Number(c.artisans),
+    image: c.hero_key ? mediaUrl(c.hero_key, c.hero_id ?? undefined) : null,
+  }));
   const artisans = await db().rows<{ id: string; name: string; mode: string; status: string }>(
     "SELECT ap.organisation_id AS id, ap.display_name AS name, o.mode, o.status FROM artisan_profiles ap JOIN organisations o ON o.id = ap.organisation_id ORDER BY ap.display_name",
   );
@@ -788,10 +835,168 @@ export async function mediaBytes(id: string): Promise<{ mime: string; bytes: Buf
 }
 
 // ---------------- collections ----------------
+const COLLECTION_STATUSES = ["draft", "upcoming", "published", "archived"];
+/** Collections may nest two levels below the top (collection → subcollection → sub-subcollection). */
+const MAX_DEPTH = 3;
+
+async function checkParent(
+  d: Db,
+  selfId: string | null,
+  parentSlug: string,
+): Promise<string | null> {
+  if (!parentSlug) return null;
+  const [parent] = await d.rows<{ id: string }>("SELECT id FROM collections WHERE slug = ?", [
+    parentSlug,
+  ]);
+  if (!parent) fail("Parent collection not found.");
+  // Walk up from the new parent: it must not be this collection or one of its subcollections.
+  let cur: string | null = parent!.id;
+  let depth = 1;
+  while (cur) {
+    if (cur === selfId)
+      fail("A collection cannot be placed inside itself or one of its subcollections.");
+    const rows: { parent_id: string | null }[] = await d.rows<{ parent_id: string | null }>(
+      "SELECT parent_id FROM collections WHERE id = ?",
+      [cur],
+    );
+    cur = rows[0]?.parent_id ?? null;
+    depth++;
+  }
+  if (selfId) {
+    // Depth of this collection's own subtree.
+    let below = 0;
+    let level = [selfId];
+    while (level.length) {
+      const kids = await d.rows<{ id: string }>(
+        `SELECT id FROM collections WHERE parent_id IN (${level.map(() => "?").join(",")})`,
+        level,
+      );
+      level = kids.map((k) => k.id);
+      if (level.length) below++;
+    }
+    depth += below;
+  }
+  if (depth > MAX_DEPTH) fail(`Collections can be nested up to ${MAX_DEPTH} levels.`);
+  return parent!.id;
+}
+
+/** Creates a collection or subcollection (structure only; products are added separately). */
+export async function createCollection(
+  user: User,
+  input: {
+    title: string;
+    slug: string;
+    introduction: string;
+    description: string;
+    status: string;
+    parentSlug: string;
+  },
+): Promise<string> {
+  const title = text(input.title, "Title", 180),
+    introduction = text(input.introduction, "Introduction", 500),
+    description = text(input.description, "Description", 5000);
+  const slug = slugify(input.slug || title);
+  if (!slug) fail("Enter a web address for the collection.");
+  if (!COLLECTION_STATUSES.includes(input.status)) fail("Unknown status.");
+  const id = randomUUID();
+  await tx(async (d) => {
+    const [taken] = await d.rows<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM collections WHERE slug = ?",
+      [slug],
+    );
+    if (Number(taken?.n)) fail("Another collection already uses this web address.");
+    const parent = await checkParent(d, null, input.parentSlug);
+    const [max] = await d.rows<{ m: number | null }>(
+      "SELECT MAX(sort_order) AS m FROM collections",
+    );
+    if (await collectionsHaveParents())
+      await d.exec(
+        "INSERT INTO collections (id, slug, parent_id, sort_order, status) VALUES (?,?,?,?,?)",
+        [id, slug, parent, Number(max?.m ?? 0) + 10, input.status],
+      );
+    else
+      await d.exec("INSERT INTO collections (id, slug, sort_order, status) VALUES (?,?,?,?)", [
+        id,
+        slug,
+        Number(max?.m ?? 0) + 10,
+        input.status,
+      ]);
+    await d.exec(
+      "INSERT INTO collection_translations (collection_id, locale, title, introduction, description) VALUES (?, 'en', ?,?,?)",
+      [id, title, introduction, description],
+    );
+    await audit(d, user.id, user.organisationId, "collection.create", "collection", id, "success", {
+      slug,
+    });
+  });
+  invalidateCatalogue();
+  return slug;
+}
+
+/** Moves a collection up or down among the collections that share its parent. */
+export async function moveCollection(
+  user: User,
+  slug: string,
+  direction: "up" | "down",
+): Promise<void> {
+  await tx(async (d) => {
+    const withParents = await collectionsHaveParents();
+    const [c] = await d.rows<{ id: string; parent_id: string | null; sort_order: number }>(
+      `SELECT id, ${withParents ? "parent_id" : "NULL AS parent_id"}, sort_order FROM collections WHERE slug = ? FOR UPDATE`,
+      [slug],
+    );
+    if (!c) fail("Collection not found.");
+    const siblings = await d.rows<{ id: string; sort_order: number }>(
+      withParents
+        ? "SELECT id, sort_order FROM collections WHERE parent_id <=> ? ORDER BY sort_order, slug FOR UPDATE"
+        : "SELECT id, sort_order FROM collections WHERE ? IS NULL ORDER BY sort_order, slug FOR UPDATE",
+      [c!.parent_id],
+    );
+    const i = siblings.findIndex((x) => x.id === c!.id);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= siblings.length) return;
+    // Renumber the siblings in their new order (10, 20, 30…) so ties can never block a move.
+    const order = siblings.map((x) => x.id);
+    [order[i], order[j]] = [order[j]!, order[i]!];
+    const base = Math.min(...siblings.map((x) => Number(x.sort_order)));
+    for (const [k, id] of order.entries())
+      await d.exec("UPDATE collections SET sort_order = ? WHERE id = ?", [base + k * 10, id]);
+    await audit(
+      d,
+      user.id,
+      user.organisationId,
+      "collection.reorder",
+      "collection",
+      c!.id,
+      "success",
+      { direction },
+    );
+  });
+  invalidateCatalogue();
+}
+
+/** Sets a collection's cover picture (uploaded JPEG, PNG or WebP). */
+export async function setCollectionImage(user: User, slug: string, base64: string): Promise<void> {
+  const path = await addSiteImage(user, base64);
+  const mediaId = path.replace("/media/", "");
+  await tx(async (d) => {
+    const r = await d.exec("UPDATE collections SET hero_id = ? WHERE slug = ?", [mediaId, slug]);
+    if (r.affectedRows !== 1) fail("Collection not found.");
+    await audit(d, user.id, user.organisationId, "collection.image", "collection", slug, "success");
+  });
+  invalidateCatalogue();
+}
+
 export async function saveCollection(
   user: User,
   slug: string,
-  input: { title: string; introduction: string; description: string; status: string },
+  input: {
+    title: string;
+    introduction: string;
+    description: string;
+    status: string;
+    parentSlug?: string | undefined;
+  },
 ): Promise<void> {
   const title = text(input.title, "Title", 180),
     introduction = text(input.introduction, "Introduction", 500),
@@ -804,6 +1009,25 @@ export async function saveCollection(
       [slug],
     );
     if (!c) fail("Collection not found.");
+    if (input.parentSlug !== undefined && (input.parentSlug || (await collectionsHaveParents()))) {
+      if (input.parentSlug === slug) fail("A collection cannot be placed inside itself.");
+      const parent = await checkParent(d, c!.id, input.parentSlug);
+      await d.exec("UPDATE collections SET parent_id = ? WHERE id = ?", [parent, c!.id]);
+    }
+    if (
+      (input.status === "archived" || input.status === "draft") &&
+      (await collectionsHaveParents())
+    ) {
+      // Hiding a collection must not leave visible subcollections stranded under it.
+      const [kids] = await d.rows<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM collections WHERE parent_id = ? AND status IN ('published','upcoming')",
+        [c!.id],
+      );
+      if (Number(kids?.n))
+        fail(
+          "Hide or move its subcollections first: this collection still has visible subcollections.",
+        );
+    }
     await d.exec("UPDATE collections SET status = ? WHERE id = ?", [input.status, c!.id]);
     await d.exec(
       "UPDATE collection_translations SET title = ?, introduction = ?, description = ? WHERE collection_id = ? AND locale = 'en'",

@@ -16,6 +16,8 @@ export type CollectionCopy = {
 export type CollectionDefinition<Id extends string = string> = {
   id: Id;
   slug: string;
+  /** Set for a subcollection: the slug of the collection it sits under. */
+  parentSlug?: string;
   order: number;
   status: CollectionStatus;
   image?: string;
@@ -156,6 +158,26 @@ export function visibleCollections(records: readonly Collection[] = COLLECTIONS)
   return records
     .filter((c) => c.status === "published" || c.status === "upcoming")
     .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+}
+/** The collection itself and every subcollection below it (for product listings and filters). */
+export function collectionFamily(records: readonly Collection[], slug: string): Set<string> {
+  const out = new Set<string>([slug]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of records)
+      if (c.parentSlug && out.has(c.parentSlug) && !out.has(c.slug)) {
+        out.add(c.slug);
+        grew = true;
+      }
+  }
+  return out;
+}
+/** Top-level visible collections (for navigation). Subcollections appear on their parent's page. */
+export function topCollections(records: readonly Collection[]): Collection[] {
+  const visible = visibleCollections(records);
+  const slugs = new Set(visible.map((c) => c.slug));
+  return visible.filter((c) => !c.parentSlug || !slugs.has(c.parentSlug));
 }
 export function getCollection(slug: string): Collection | undefined {
   return visibleCollections().find((c) => c.slug === slug);

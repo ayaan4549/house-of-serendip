@@ -676,8 +676,14 @@ export async function supplierDashboard(user: User) {
     "SELECT from_side, body, created_at FROM supplier_messages WHERE artisan_id = ? ORDER BY created_at DESC LIMIT 100",
     [org],
   );
+  const withParents = await (await import("./catalogue")).collectionsHaveParents();
   const collections = await q.rows<{ slug: string; title: string }>(
-    "SELECT c.slug, t.title FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' WHERE c.status IN ('published','upcoming') ORDER BY c.sort_order",
+    withParents
+      ? `SELECT c.slug, CONCAT(COALESCE(CONCAT(pt.title, ' › '), ''), t.title) AS title
+           FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en'
+           LEFT JOIN collection_translations pt ON pt.collection_id = c.parent_id AND pt.locale = 'en'
+          WHERE c.status IN ('published','upcoming') ORDER BY c.sort_order`
+      : "SELECT c.slug, t.title FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' WHERE c.status IN ('published','upcoming') ORDER BY c.sort_order",
   );
   const iso = (v: Date | null) => (v ? v.toISOString() : null);
   // Balance = earnings at the agreed supplier price minus settlement payments already recorded.

@@ -253,7 +253,12 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 ## Partner settlement, delivery and documents (21 Dec 2026; production release)
 
 - **Sri Lankan operations partner:** Lakshan Expo Ceylon International (Pvt) Ltd, PV00344273, Mount Lavinia.
-  - Agreement: draft pending review and signature.
+  - Commercial cooperation agreement: **signed** (owner confirmation, 22 Dec 2026).
+  - Separate statuses still open in the system:
+    - signed copy not yet uploaded under Documents, so the partner record still shows "draft";
+    - company not independently verified;
+    - bank account not verified.
+    Remittances stay blocked until the signed copy is uploaded and marked signed and the bank account is verified.
   - Company and bank account: not independently verified.
   - The owner records each check in Super Admin → Sri Lankan partner & documents. Changing the bank details clears the bank verification.
 - **Monthly settlement through the partner:**
@@ -296,7 +301,7 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
   - incorporation;
   - ICO fee assessment and registration;
   - VAT status;
-  - partner agreement signature, data protection terms and verifications;
+  - upload the signed partner agreement (signed 22 Dec 2026), confirm the data protection terms within it, and verify the company and bank account;
   - courier and delivery prices;
   - the basis of the trade minimum and the damage-reporting period;
   - Stripe (separate approval);
@@ -356,6 +361,44 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 - Basket showed a delivery charge when nothing in it could be bought.
 - Settlement statuses "paid", "review" and "approved-demo" had no Sinhala or Tamil wording, so artisans saw raw English.
 - On phones, wide tables (Audit log, delivery bands, collection centre, expenses), chart pop-ups and the letterhead header made nine screens scroll sideways. Tables now scroll within their own box. Desktop and print are unchanged.
+
+## Collections and footer (22 Dec 2026)
+
+- **Database update 014 (additive):**
+  - adds `collections.parent_id` for subcollections;
+  - adds eight collections as "upcoming" (coming soon), with no products, prices or suppliers: Coconut Shell Crafts, Coir & Natural Fibre, Traditional Masks, Brass & Metalwork, Lace & Embroidery, Paper & Stationery, Bags & Accessories, Gifts & Gift Sets.
+  - The original seven are unchanged.
+  - Until 014 is installed, the code treats every collection as top level.
+- **Super Admin → Products & collections:**
+  - create, edit, reorder, nest (up to 3 levels), publish, "coming soon", draft, archive, and set a cover picture;
+  - shows product and artisan counts per collection;
+  - refuses circular nesting, duplicate addresses, and hiding a parent while its subcollections are visible.
+- **Storefront:**
+  - navigation and footer list top-level collections;
+  - a collection page lists its subcollections and includes their published products;
+  - subcollection pages have a parent breadcrumb;
+  - shop filters accept every database collection and include subcollections;
+  - coming-soon wording is generic (the art-specific wording is kept for Hand-Painted Art only);
+  - search-engine descriptions no longer say "Development preview";
+  - robots.txt allows every collection page;
+  - the sitemap and llms.txt list collections from the database.
+- **Artisan product form:** lists collections from the database as "Parent › Subcollection". Several artisans can supply the same collection with separate products, prices, stock and earnings (tested).
+- **Footer:** separate UK (House of Serendip) and Sri Lanka (Operations Partner: Lakshan Expo Ceylon International (Pvt) Ltd, PV00344273, Mount Lavinia) sections, matching the approved letterhead. The UK section uses the published trading information when it is set.
+
+## Further acceptance checks (22 Dec 2026, local test database)
+
+- **Stage 10, collections:** see above.
+- **Stage 11, online artisan self-registration:**
+  - application refused until an ID document is uploaded;
+  - approval refused until the Sri Lanka team verifies identity;
+  - the second artisan's product is approved at its own rate in the same collection.
+- **Stage 12, returns:**
+  - a return over the sold quantity is refused;
+  - a restocked return updates stock, reverses the artisan's earning (−£10.00) and shows as returns in the finance summary;
+  - stock adjustments need a reason; stock count and reconciliation are clean;
+  - the correction is carried into the next month's settlement.
+- **Bug fixed:** re-settling a month that already has a settlement showed a raw database error. It now says that later changes go into the next month's settlement.
+- **Not built:** customer refund payments (amount, delivery-charge refund, reference) have no separate record. Returns record the goods; refunds are paid outside the system.
 
 ## Release
 

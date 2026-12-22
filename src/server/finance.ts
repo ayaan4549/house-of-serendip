@@ -153,6 +153,14 @@ export async function createSettlement(
       [artisanId, currency, end!.e],
     );
     if (!entries.length) fail("Nothing to settle for this supplier and month.");
+    const [existing] = await d.rows<{ status: string }>(
+      "SELECT status FROM settlement_batches WHERE artisan_id = ? AND currency = ? AND period_start = ? AND period_end = ?",
+      [artisanId, currency, start, end!.e],
+    );
+    if (existing)
+      fail(
+        `A settlement for ${month} already exists (${existing.status}). Later changes, such as returns, are carried into the next month's settlement automatically.`,
+      );
     const id = randomUUID();
     await d.exec(
       "INSERT INTO settlement_batches (id, artisan_id, currency, period_start, period_end, status, prepared_by) VALUES (?,?,?,?,?, 'draft', ?)",

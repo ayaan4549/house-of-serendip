@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronDown, Menu, Search, UserRound, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { collectionCopy } from "@/modules/catalogue/collections";
+import { collectionCopy, topCollections } from "@/modules/catalogue/collections";
 import { useCollections } from "@/modules/catalogue/catalogue-context";
 
 const nav = [
@@ -18,7 +18,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const copy = WEBSITE_COPY;
   const [open, setOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
-  const collections = useCollections();
+  // Navigation lists top-level collections; subcollections appear on their parent's page.
+  const collections = topCollections(useCollections());
   return (
     <>
       <a
@@ -252,14 +253,44 @@ export function SiteShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
+        {/* Business information, as on the approved corporate letterhead: UK and Sri Lanka kept separate. */}
+        <div className="border-t border-gold/40">
+          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 text-sm sm:grid-cols-2 lg:px-8">
+            <address className="not-italic sm:border-r sm:border-primary-foreground/20 sm:pr-8">
+              <h2 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-gold">
+                United Kingdom — House of Serendip
+              </h2>
+              <p>{copy.companyName || "House of Serendip UK Ltd (incorporation pending)"}</p>
+              {copy.companyNumber && <p>Company number: {copy.companyNumber}</p>}
+              {(copy.companyAddress || "1/2, 165 Earl Street,\nGlasgow, G14 0DB, United Kingdom.")
+                .split("\n")
+                .map((line) => (
+                  <p key={line} className="text-primary-foreground/80">
+                    {line}
+                  </p>
+                ))}
+              <p className="text-primary-foreground/80">
+                <a
+                  href={`mailto:${copy.contactEmail || "info@houseofserendip.com"}`}
+                  className="underline underline-offset-4"
+                >
+                  {copy.contactEmail || "info@houseofserendip.com"}
+                </a>
+              </p>
+            </address>
+            <address className="not-italic">
+              <h2 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-gold">
+                Sri Lanka — Operations Partner
+              </h2>
+              <p>Lakshan Expo Ceylon International (Pvt) Ltd</p>
+              <p>Company Registration: PV00344273</p>
+              <p className="text-primary-foreground/80">No. 6A 1/1, Pirivena Mawatha,</p>
+              <p className="text-primary-foreground/80">Mount Lavinia, 10370, Sri Lanka.</p>
+            </address>
+          </div>
+        </div>
         <div className="border-t border-primary-foreground/20 px-5 py-5 text-center text-xs text-primary-foreground/80">
           © {new Date().getFullYear()} House of Serendip
-          {copy.companyName &&
-            ` · ${copy.companyName}${copy.companyNumber ? `, company no. ${copy.companyNumber}` : ""}${
-              copy.companyAddress
-                ? `, registered office: ${copy.companyAddress.replace(/\n/g, ", ")}`
-                : ""
-            }`}
           {copy.footerNotice && ` · ${copy.footerNotice}`}
         </div>
       </footer>

@@ -489,6 +489,7 @@ export const saveCatalogueCollection = createServerFn({ method: "POST" })
       introduction: str(o, "introduction", 600),
       description: str(o, "description", 6000),
       status: str(o, "status", 20),
+      parentSlug: typeof o["parentSlug"] === "string" ? str(o, "parentSlug", 120) : undefined,
     };
   })
   .handler(async ({ data }) =>
@@ -2049,4 +2050,50 @@ export const openPaymentEvidence = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
   .handler(async ({ data }) =>
     catalogueSafely(async () => (await P()).openEvidence(await signedIn(), data.id)),
+  );
+
+// ---------------- Collections: create, reorder, cover picture ----------------
+export const createCatalogueCollection = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      title: str(o, "title", 200),
+      slug: opt(o, "slug", 120),
+      introduction: str(o, "introduction", 600),
+      description: str(o, "description", 6000),
+      status: str(o, "status", 20),
+      parentSlug: opt(o, "parentSlug", 120),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      return (await import("./catalogue")).createCollection(user, data);
+    }),
+  );
+export const moveCatalogueCollection = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => {
+      const direction = str(o, "direction", 4);
+      if (direction !== "up" && direction !== "down") throw new Error("Invalid request");
+      return { slug: str(o, "slug", 120), direction: direction as "up" | "down" };
+    })(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      await (await import("./catalogue")).moveCollection(user, data.slug, data.direction);
+    }),
+  );
+export const setCatalogueCollectionImage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ slug: str(o, "slug", 120), base64: str(o, "base64", 6_000_000) }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const user = await staff();
+      await (await import("./catalogue")).setCollectionImage(user, data.slug, data.base64);
+    }),
   );
