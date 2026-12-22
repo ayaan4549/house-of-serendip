@@ -12,6 +12,9 @@ import {
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+/** Changes with every deployment (server start), so installed apps are offered the new version. */
+const SW_VERSION = process.env["HOS_BUILD_ID"] || Date.now().toString(36);
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
@@ -103,6 +106,32 @@ export default {
       }
       const enabled =
         !stagingActive() && discoveryEnabled(url, process.env["HOS_PUBLIC_DISCOVERY"] === "true");
+      // Installable app (PWA): manifest, service worker and offline page. Never cached long, so
+      // every deployment's new service worker is picked up promptly.
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        (url.pathname === "/manifest.webmanifest" ||
+          url.pathname === "/sw.js" ||
+          url.pathname === "/offline")
+      ) {
+        const pwa = await import("./lib/pwa");
+        const [body, type] =
+          url.pathname === "/sw.js"
+            ? [pwa.serviceWorkerJs(SW_VERSION), "text/javascript; charset=utf-8"]
+            : url.pathname === "/offline"
+              ? [pwa.offlineHtml(), "text/html; charset=utf-8"]
+              : [pwa.manifestJson(), "application/manifest+json; charset=utf-8"];
+        return withStagingHeaders(
+          new Response(request.method === "HEAD" ? null : body, {
+            headers: {
+              "Content-Type": type,
+              "Cache-Control":
+                url.pathname === "/manifest.webmanifest" ? "public, max-age=3600" : "no-cache",
+              ...(url.pathname === "/sw.js" ? { "Service-Worker-Allowed": "/" } : {}),
+            },
+          }),
+        );
+      }
       if (request.method === "GET" || request.method === "HEAD") {
         // The sitemap lists every visible collection from the database (falls back to the built-in list).
         let slugs: string[] | undefined;

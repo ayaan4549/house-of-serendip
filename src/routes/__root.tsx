@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PwaSupport } from "@/components/PwaSupport";
 import {
   useRouterState,
   Outlet,
@@ -97,6 +98,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "twitter:image", content: shareImage },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
+        // Installable app (PWA): brand colour and home-screen behaviour on iPhone and iPad.
+        { name: "theme-color", content: "#0b3f3c" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+        { name: "apple-mobile-web-app-title", content: "Serendip" },
+        { name: "application-name", content: "House of Serendip" },
         ...(!isPublic ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       ],
       scripts:
@@ -110,7 +118,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           href: appCss,
         },
         { rel: "icon", href: "/favicon.ico", sizes: "any" },
-        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        { rel: "apple-touch-icon", href: "/pwa/apple-touch-icon-180.png", sizes: "180x180" },
+        { rel: "manifest", href: "/manifest.webmanifest" },
       ],
     };
   },
@@ -154,6 +163,7 @@ function RootComponent() {
       <SiteCopyProvider copy={Route.useLoaderData()?.copy}>
         <CatalogueProvider catalogue={Route.useLoaderData()?.catalogue}>
           <RetailProvider>
+            <PwaSupport />
             {workspace ? (
               <Outlet />
             ) : (

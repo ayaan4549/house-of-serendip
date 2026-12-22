@@ -400,6 +400,18 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 - **Bug fixed:** re-settling a month that already has a settlement showed a raw database error. It now says that later changes go into the next month's settlement.
 - **Not built:** customer refund payments (amount, delivery-charge refund, reference) have no separate record. Returns record the goods; refunds are paid outside the system.
 
+## Installable app (PWA) — 22 Dec 2026
+
+House of Serendip can be installed from the browser on Android, iPhone, iPad and desktop Chrome/Edge. It is the same website, not a separate native app.
+
+- Manifest `/manifest.webmanifest`: standalone display, teal theme, SH monogram icons (192/512, maskable, Apple 180), shortcuts to Shop, My account, Artisan portal, Sri Lanka Operations and Super Admin. Icons live in `public/pwa/`; logic in `src/lib/pwa.ts`.
+- Service worker `/sw.js` (served `no-cache`, versioned per deployment): caches **only** public program files, icons, letterhead fonts and the offline page. It never caches pages, account or dashboard data, server requests (`/_serverFn`), uploaded files (`/media`), documents, banking or identity records, sessions or tokens. Non-GET requests are never touched, so nothing can be queued or replayed offline.
+- Offline: a trilingual notice (English/Sinhala/Tamil) says orders, stock movements, approvals and payments need a connection; opening any page offline shows the offline page, never a stale dashboard, price or stock level. On reconnection users are asked to refresh.
+- Updates: when a new version is deployed, users see "A new version is available — Update"; old caches are deleted.
+- Install: Android/desktop show an Install button; iPhone/iPad Safari show Share → Add to Home Screen guidance (mainly on account and workspace pages; dismissible for 30 days).
+- MFA, role permissions and session expiry are unchanged — every signed-in action still goes to the live server.
+- Verified in Chrome (desktop and phone emulation): installability check passed with no errors, cache contents, offline page with the server stopped, update flow, Sinhala offline notice, no sideways scroll. **Not yet tested on physical Android, iPhone or iPad devices.**
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.
