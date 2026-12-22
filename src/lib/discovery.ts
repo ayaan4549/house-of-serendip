@@ -92,7 +92,10 @@ export const organizationSchema = {
       logo: SITE_ORIGIN + "/logo-600.png",
       description: SITE_DESCRIPTION,
       email: "info@houseofserendip.com",
-      sameAs: ["https://www.facebook.com/HouseOfSerendip/"],
+      sameAs: [
+        "https://www.facebook.com/HouseOfSerendip/",
+        "https://www.instagram.com/houseofserendipuk/",
+      ],
       founder: { "@type": "Person", name: "Thuan Musafer" },
       address: {
         "@type": "PostalAddress",
