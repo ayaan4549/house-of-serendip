@@ -185,113 +185,88 @@ export function SiteShell({ children }: { children: ReactNode }) {
         )}
       </header>
       <div id="main-content">{children}</div>
-      <footer className="bg-teal-deep text-primary-foreground">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
-          <div>
-            <Link to="/" className="font-serif text-3xl">
-              House of Serendip
-            </Link>
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-primary-foreground/80">
-              {copy.footerTagline}
-            </p>
-            {(copy.contactEmail || copy.contactPhone) && (
-              <div className="mt-4 grid gap-1 text-sm">
-                {copy.contactEmail && (
-                  <a href={`mailto:${copy.contactEmail}`} className="underline underline-offset-4">
-                    {copy.contactEmail}
-                  </a>
-                )}
-                {copy.contactPhone && (
-                  <a href={`tel:${copy.contactPhone.replace(/[^+\d]/g, "")}`}>
-                    {copy.contactPhone}
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-          <div>
-            <h2 className="mb-4 font-sans text-sm font-semibold">Discover</h2>
-            <div className="grid gap-3 text-sm">
-              <Link to="/shop" search={{ category: "all", q: "", sort: "featured" }}>
-                Collections
-              </Link>
-              {collections.map((c) => (
-                <Link
-                  key={c.id}
-                  to="/collections/$slug"
-                  params={{ slug: c.slug }}
-                  search={{ q: "", sort: "featured" }}
-                >
-                  {collectionCopy(c).title}
-                </Link>
-              ))}
-              <Link to="/artisans">Our artisans</Link>
-              <Link to="/about">Mission & values</Link>
-            </div>
-          </div>
-          <div>
-            <h2 className="mb-4 font-sans text-sm font-semibold">Work with us</h2>
-            <div className="grid gap-3 text-sm">
-              <Link to="/wholesale">Wholesale & trade</Link>
-              <Link to="/artisan" search={{ lang: "en" }}>
-                Artisan portal
-              </Link>
-              <Link to="/partnerships">Institutional partnerships</Link>
-            </div>
-          </div>
-          <div>
-            <h2 className="mb-4 font-sans text-sm font-semibold">Customer care</h2>
-            <div className="grid gap-3 text-sm">
-              <Link to="/help">Help centre</Link>
-              <Link to="/contact">Contact us</Link>
-              <Link to="/account">My account</Link>
-              {POLICIES.filter((p) => copy[p.key]).map((p) => (
-                <Link key={p.slug} to="/policies/$slug" params={{ slug: p.slug }}>
-                  {p.title}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-        {/* Business information, as on the approved corporate letterhead: UK and Sri Lanka kept separate. */}
-        <div className="border-t border-gold/40">
-          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 text-sm sm:grid-cols-2 lg:px-8">
-            <address className="not-italic sm:border-r sm:border-primary-foreground/20 sm:pr-8">
-              <h2 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-gold">
-                United Kingdom — House of Serendip
-              </h2>
-              <p>{copy.companyName || "House of Serendip UK Ltd (incorporation pending)"}</p>
-              {copy.companyNumber && <p>Company number: {copy.companyNumber}</p>}
-              {(copy.companyAddress || "1/2, 165 Earl Street,\nGlasgow, G14 0DB, United Kingdom.")
-                .split("\n")
-                .map((line) => (
-                  <p key={line} className="text-primary-foreground/80">
-                    {line}
-                  </p>
-                ))}
-              <p className="text-primary-foreground/80">
-                <a
-                  href={`mailto:${copy.contactEmail || "info@houseofserendip.com"}`}
-                  className="underline underline-offset-4"
-                >
+      {/* Footer: name and tagline, UK and Sri Lanka business details kept separate (as on the approved
+          letterhead), three link columns and the copyright line. */}
+      <footer className="px-3 pb-3 pt-10 sm:px-6 sm:pb-6">
+        <div className="mx-auto max-w-7xl rounded-xl bg-teal-deep px-6 py-8 text-primary-foreground sm:px-8 sm:py-10">
+          <Link to="/" className="font-sans text-3xl font-semibold sm:text-4xl">
+            House of Serendip
+          </Link>
+          <p className="mt-6 text-lg text-gold">Rooted in Sri Lanka. Connected to the world.</p>
+
+          <div className="mt-10 grid gap-8 border-t border-primary-foreground/25 pt-10 text-lg sm:grid-cols-2">
+            <address className="not-italic">
+              <h2 className="font-sans text-2xl font-medium text-gold">United Kingdom</h2>
+              <p className="mt-3 text-2xl font-semibold">
+                {copy.companyName || "House of Serendip"}
+              </p>
+              {copy.companyNumber && <p className="mt-2">Company number: {copy.companyNumber}</p>}
+              <p className="mt-2">
+                {(copy.companyAddress || "1/2, 165 Earl Street, Glasgow, G14 0DB, United Kingdom")
+                  .split("\n")
+                  .map((l) => l.trim().replace(/[,.]$/, ""))
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+              <p className="mt-1">
+                <a href={`mailto:${copy.contactEmail || "info@houseofserendip.com"}`}>
                   {copy.contactEmail || "info@houseofserendip.com"}
                 </a>
               </p>
+              {copy.contactPhone && (
+                <p className="mt-1">
+                  <a href={`tel:${copy.contactPhone.replace(/[^+\d]/g, "")}`}>
+                    {copy.contactPhone}
+                  </a>
+                </p>
+              )}
             </address>
             <address className="not-italic">
-              <h2 className="mb-2 font-sans text-xs font-semibold uppercase tracking-wide text-gold">
+              <h2 className="font-sans text-2xl font-medium text-gold">
                 Sri Lanka — Operations Partner
               </h2>
-              <p>Lakshan Expo Ceylon International (Pvt) Ltd</p>
-              <p>Company Registration: PV00344273</p>
-              <p className="text-primary-foreground/80">No. 6A 1/1, Pirivena Mawatha,</p>
-              <p className="text-primary-foreground/80">Mount Lavinia, 10370, Sri Lanka.</p>
+              <p className="mt-3 text-2xl font-semibold">
+                Lakshan Expo Ceylon International (Pvt) Ltd
+              </p>
+              <p className="mt-2">No. 6A 1/1, Pirivena Mawatha, Mount Lavinia, 10370, Sri Lanka</p>
+              <p className="mt-1">Registration: PV00344273</p>
             </address>
           </div>
-        </div>
-        <div className="border-t border-primary-foreground/20 px-5 py-5 text-center text-xs text-primary-foreground/80">
-          © {new Date().getFullYear()} House of Serendip
-          {copy.footerNotice && ` · ${copy.footerNotice}`}
+
+          <div className="mt-10 grid gap-8 border-t border-primary-foreground/25 pt-10 text-lg sm:grid-cols-3">
+            <nav aria-label="Discover">
+              <h2 className="font-sans text-2xl font-semibold">Discover</h2>
+              <div className="mt-3 grid gap-2">
+                <Link to="/shop" search={{ category: "all", q: "", sort: "featured" }}>
+                  Collections
+                </Link>
+                <Link to="/artisans">Our artisans</Link>
+                <Link to="/about">Our story</Link>
+              </div>
+            </nav>
+            <nav aria-label="Work with us">
+              <h2 className="font-sans text-2xl font-semibold">Work with us</h2>
+              <div className="mt-3 grid gap-2">
+                <Link to="/wholesale">Wholesale & trade</Link>
+                <Link to="/artisan" search={{ lang: "en" }}>
+                  Artisan portal
+                </Link>
+                <Link to="/partnerships">Partnerships</Link>
+              </div>
+            </nav>
+            <nav aria-label="Customer care">
+              <h2 className="font-sans text-2xl font-semibold">Customer care</h2>
+              <div className="mt-3 grid gap-2">
+                <Link to="/contact">Contact us</Link>
+                <Link to="/help">Help centre</Link>
+                <Link to="/policies">Website policies</Link>
+              </div>
+            </nav>
+          </div>
+
+          <p className="mt-10 border-t border-primary-foreground/25 pt-8 text-lg text-primary-foreground/85">
+            © {new Date().getFullYear()} House of Serendip. All rights reserved.
+          </p>
         </div>
       </footer>
     </>
