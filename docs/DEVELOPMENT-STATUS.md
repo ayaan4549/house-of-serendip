@@ -412,6 +412,8 @@ House of Serendip can be installed from the browser on Android, iPhone, iPad and
 - MFA, role permissions and session expiry are unchanged — every signed-in action still goes to the live server.
 - Verified in Chrome (desktop and phone emulation): installability check passed with no errors, cache contents, offline page with the server stopped, update flow, Sinhala offline notice, no sideways scroll. **Not yet tested on physical Android, iPhone or iPad devices.**
 
+- **Live checks, 22 Dec (owner signed in):** database update 014 installed (14 of 14). All 15 collections live, in the sitemap and in Super Admin. All 14 Super Admin sections opened without changing records; the Audit log failed on the production database ("Illegal mix of collations") and was fixed the same day. Resend test email delivered to the staff-notifications mailbox. Hostinger's automatic deploy has twice failed to download from GitHub ("Failed to clone the repository"); pressing Redeploy with unchanged settings worked both times.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.
