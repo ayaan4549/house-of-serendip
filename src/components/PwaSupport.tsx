@@ -106,9 +106,11 @@ export function PwaSupport() {
           timer = setInterval(() => void reg.update().catch(() => {}), 60 * 60 * 1000);
         })
         .catch(() => {});
+      // Reload only when an existing version is replaced (after "Update"), never on a first visit.
+      const hadController = !!navigator.serviceWorker.controller;
       let reloading = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (reloading) return;
+        if (reloading || !hadController) return;
         reloading = true;
         location.reload();
       });
