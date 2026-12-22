@@ -1069,3 +1069,68 @@ export async function addSiteImage(user: User, base64: string): Promise<string> 
   });
   return `/media/${id}`;
 }
+
+// ---------------- retiring demonstration records ----------------
+/** What remains of the original showcase import (records marked as demonstrations). */
+export async function demoRecordsSummary() {
+  const q = db();
+  const [p] = await q.rows<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM products WHERE mode = 'demo' AND status <> 'archived'",
+  );
+  const [o] = await q.rows<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM organisations WHERE kind = 'artisan' AND mode = 'demo' AND status <> 'archived'",
+  );
+  const [col] = await q.rows<{ t: string }>(
+    "SELECT column_type AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'organisations' AND column_name = 'status'",
+  );
+  return {
+    products: Number(p?.n),
+    suppliers: Number(o?.n),
+    ready: String(col?.t ?? "").includes("archived"),
+  };
+}
+
+/**
+ * Archives every demonstration product and supplier so none can appear as genuine. Nothing is deleted:
+ * records, history and audit trail stay; archived suppliers cannot be approved for sale or publish products.
+ */
+export async function archiveDemoRecords(
+  user: User,
+): Promise<{ products: number; suppliers: number }> {
+  if (user.role !== "owner") throw new CatalogueError("Only the owner can do that.");
+  const s = await demoRecordsSummary();
+  if (!s.ready)
+    throw new CatalogueError("Install database update 015 in Super Admin → System first.");
+  const result = await tx(async (d) => {
+    const products = await d.rows<{ id: string; slug: string; status: string }>(
+      "SELECT id, slug, status FROM products WHERE mode = 'demo' AND status <> 'archived' FOR UPDATE",
+    );
+    const suppliers = await d.rows<{ id: string; name: string; status: string }>(
+      "SELECT id, name, status FROM organisations WHERE kind = 'artisan' AND mode = 'demo' AND status <> 'archived' FOR UPDATE",
+    );
+    if (products.length)
+      await d.exec(
+        "UPDATE products SET status = 'archived' WHERE mode = 'demo' AND status <> 'archived'",
+      );
+    if (suppliers.length)
+      await d.exec(
+        "UPDATE organisations SET status = 'archived' WHERE kind = 'artisan' AND mode = 'demo' AND status <> 'archived'",
+      );
+    await audit(
+      d,
+      user.id,
+      user.organisationId,
+      "catalogue.archive_demo",
+      "catalogue",
+      null,
+      "success",
+      {
+        products: products.map((p) => ({ id: p.id, slug: p.slug, was: p.status })),
+        suppliers: suppliers.map((o) => ({ id: o.id, name: o.name, was: o.status })),
+      },
+    );
+    return { products: products.length, suppliers: suppliers.length };
+  });
+  invalidateCatalogue();
+  return result;
+}

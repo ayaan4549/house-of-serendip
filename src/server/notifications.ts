@@ -208,6 +208,25 @@ export const orderStatusChanged = (orderId: string, status: string) =>
       );
   });
 
+/** Tells the customer a refund has been paid (after the owner records the payment). */
+export const refundPaid = (orderId: string, refundRef: string, amountMinor: number) =>
+  safe("refund-paid", async () => {
+    const f = await orderFacts(orderId);
+    if (!f) return;
+    for (const c of f.contacts)
+      await sendEmail(
+        "order.refunded",
+        c.email,
+        {
+          name: c.org,
+          orderRef: ref(orderId),
+          amount: `£${(amountMinor / 100).toFixed(2)}`,
+          refundRef,
+        },
+        { type: "order", id: orderId },
+      );
+  });
+
 export const tradeDecided = (orgId: string, approved: boolean) =>
   safe("trade-decision", async () => {
     for (const c of await orgContacts(orgId))
@@ -261,9 +280,17 @@ export const settlementChanged = (batchId: string, kind: "approved" | "paid", re
 
 export const notifyShipmentByEmail = (orgId: string, reference: string, deadline: string) =>
   safe("shipment-notice", async () => {
-    const when = new Date(`${deadline}T12:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+    const when = new Date(`${deadline}T12:00:00Z`).toLocaleDateString("en-GB", {
+      dateStyle: "long",
+      timeZone: "UTC",
+    });
     for (const c of await orgContacts(orgId))
-      await sendEmail("supplier.shipmentCollection", c.email, { name: c.org, reference, deadline: when }, { type: "organisation", id: orgId });
+      await sendEmail(
+        "supplier.shipmentCollection",
+        c.email,
+        { name: c.org, reference, deadline: when },
+        { type: "organisation", id: orgId },
+      );
   });
 
 /** Used by the periodic job and by admin screens. */

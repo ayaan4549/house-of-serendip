@@ -12,6 +12,7 @@ import {
   recordAdminReturn,
   setAdminOrderStatus,
 } from "@/server/api";
+import { OrderRefunds, RefundsQueue } from "./Refunds";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const gbp = (m: number | null | undefined, cur = "GBP") => {
@@ -131,6 +132,14 @@ export function OrdersManager() {
                       </Button>
                     ))}
                   </div>
+                  {!["awaiting-payment", "expired"].includes(o.status) && (
+                    <details className="text-xs">
+                      <summary className="cursor-pointer">Refunds</summary>
+                      <div className="mt-2 min-w-[18rem]">
+                        <OrderRefunds orderId={o.id} />
+                      </div>
+                    </details>
+                  )}
                   {["dispatched", "delivered"].includes(o.status) && (
                     <ReturnForm
                       onReturn={(slug, qty, restock) =>
@@ -312,7 +321,10 @@ export function FinanceManager() {
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        {tile("Revenue (after returns)", gbp(s.revenueMinor))}
+        {tile(
+          s.refunds ? "Revenue (after refunds)" : "Revenue (after returns)",
+          gbp(s.revenueMinor),
+        )}
         {tile("Cost of goods sold", gbp(s.costOfSalesMinor))}
         {tile(
           `Gross profit${s.grossMarginPct !== null ? ` · ${s.grossMarginPct}%` : ""}`,
@@ -320,6 +332,12 @@ export function FinanceManager() {
         )}
         {tile("Business expenses", gbp(s.expensesMinor))}
         {tile("Net profit", gbp(s.netProfitMinor))}
+        {s.refunds && tile("Refunds paid (goods)", gbp(s.refunds.goodsRefundsMinor))}
+        {s.refunds &&
+          tile(
+            "Delivery charged − refunded",
+            `${gbp(s.refunds.deliveryIncomeMinor)} − ${gbp(s.refunds.deliveryRefundsMinor)}`,
+          )}
         {tile("Units sold", String(s.unitsSold))}
         {tile("Owned stock value (at cost)", gbp(s.stockValueMinor))}
         {tile("Consigned units held", String(s.consignedUnits))}
@@ -334,11 +352,38 @@ export function FinanceManager() {
             ? "✅ all stock, reservations and sales agree"
             : "⚠️ needs attention"}
         </h3>
+        {data.reconciliation.refunds &&
+          (data.reconciliation.refunds.approvedUnpaid.length > 0 ||
+            data.reconciliation.refunds.returnsWithoutRefund.length > 0) && (
+            <ul className="mt-2 list-disc pl-5 text-xs">
+              {data.reconciliation.refunds.approvedUnpaid.length > 0 && (
+                <li>
+                  Approved refunds not paid after 7 days:{" "}
+                  {data.reconciliation.refunds.approvedUnpaid.join(", ")}
+                </li>
+              )}
+              {data.reconciliation.refunds.returnsWithoutRefund.length > 0 && (
+                <li>
+                  Returns on paid orders with no refund decision yet:{" "}
+                  {data.reconciliation.refunds.returnsWithoutRefund.join(", ")}
+                </li>
+              )}
+            </ul>
+          )}
         {!data.reconciliation.ok && (
           <pre className="mt-2 overflow-auto text-xs">
             {JSON.stringify(data.reconciliation, null, 2)}
           </pre>
         )}
+      </section>
+      <section>
+        <h3 className="text-lg font-medium">Customer refunds</h3>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Refunds are requested from an order, approved by the owner, then recorded as paid with the
+          date, method, reference and evidence once the money has been returned outside the
+          platform. Revenue is reduced by refunds paid in the period.
+        </p>
+        <RefundsQueue />
       </section>
       <section>
         <h3 className="text-lg font-medium">Supplier liabilities and settlements</h3>

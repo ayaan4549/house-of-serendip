@@ -87,7 +87,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
   beforeAll(async () => {
     const { runPendingMigrations } = await import("@/server/migrations");
     const applied = await runPendingMigrations();
-    expect(applied.length).toBe(14);
+    expect(applied.length).toBe(15);
     const { db } = await import("@/server/db");
     const platform = randomUUID();
     await db().exec(
@@ -814,8 +814,17 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       costOfSalesMinor: 12650,
       grossProfitMinor: 9550,
       expensesMinor: 7500,
-      netProfitMinor: 2050,
     });
+    // Delivery charged on dispatched orders is now shown separately and included in net profit.
+    const [ship] = await (
+      await import("@/server/db")
+    )
+      .db()
+      .rows<{ s: string | null }>(
+        "SELECT SUM(shipping_minor) AS s FROM orders WHERE mode = 'verified' AND status IN ('dispatched','delivered')",
+      );
+    expect(sum.deliveryNetMinor).toBe(Number(ship?.s ?? 0));
+    expect(sum.netProfitMinor).toBe(2050 + sum.deliveryNetMinor);
     const rec2 = await fin.reconcile(U("finance"));
     log.push(`INFO reconciliation ${JSON.stringify(rec2).slice(0, 400)}`);
     const { executiveOverview } = await import("@/server/executive");
@@ -1093,7 +1102,9 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
     expect(rec.ok).toBe(true);
     const month = new Date().toISOString().slice(0, 7);
     const sum = await fin.financeSummary(U("finance"), `${month}-01`, `${month}-31`);
-    expect(sum).toMatchObject({ returnsMinor: 3000, revenueMinor: 19200 });
+    // A return alone no longer reduces revenue: only refunds actually paid do (stage 13).
+    expect(sum).toMatchObject({ returnsMinor: 3000, revenueMinor: 22200 });
+    expect(rec.refunds?.returnsWithoutRefund.length).toBe(1);
     // The deduction carries into the next settlement (the earlier settlement was already paid).
     await expect(
       fin.createSettlement(U("finance"), ctx["artisanOrg"]!, "GBP", month),
@@ -1114,7 +1125,192 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
     const liab = await fin.supplierLiabilities();
     log.push(`INFO supplier balances after return: ${JSON.stringify(liab)}`);
     pass(
-      `return over the sold quantity refused; 1 unit returned and restocked (available +1, sold −1); artisan earning reversed (−£10.00); adjustment without a reason refused; damage adjustment recorded; stock count matches; reconciliation clean; finance summary shows £30.00 returns (revenue £192.00); ${outcome}`,
+      `return over the sold quantity refused; 1 unit returned and restocked (available +1, sold −1); artisan earning reversed (−£10.00); adjustment without a reason refused; damage adjustment recorded; stock count matches; reconciliation clean; finance summary shows £30.00 returned goods, flagged as awaiting a refund decision; ${outcome}`,
+    );
+  });
+
+  it("13. Customer refunds (partial, delivery, full) with approval, evidence, duplicates prevented, and demonstration records archived", async () => {
+    const rf = await import("@/server/refunds");
+    const fin = await import("@/server/finance");
+    const { db } = await import("@/server/db");
+    const order = ctx["order"]!;
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString(
+      "base64",
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    const view = await rf.listRefunds(U("warehouse"), order);
+    const o = view.order!;
+    const [ret] = o.returns;
+    const line = o.lines.find((l) => l.slug === ctx["slug"])!;
+    log.push(
+      `INFO order money ${JSON.stringify({ goods: o.goodsMinor, delivery: o.deliveryMinor })}`,
+    );
+    const req = (over: Partial<import("@/server/refunds").RefundRequest>) => ({
+      orderId: order,
+      kind: "partial" as const,
+      lines: [],
+      goodsMinor: null,
+      deliveryMinor: 0,
+      reason: "Returned item (test)",
+      returnId: "",
+      operationId: randomUUID(),
+      ...over,
+    });
+    // 1. Partial refund for the returned unit, linked to the return; a double submission is ignored.
+    const op = randomUUID();
+    const r1 = await rf.requestRefund(
+      U("warehouse"),
+      req({ lines: [{ lineId: line.id, quantity: 1 }], returnId: ret!.id, operationId: op }),
+    );
+    expect(
+      await rf.requestRefund(
+        U("warehouse"),
+        req({ lines: [{ lineId: line.id, quantity: 1 }], returnId: ret!.id, operationId: op }),
+      ),
+    ).toBe(r1);
+    await expect(
+      rf.requestRefund(U("warehouse"), req({ goodsMinor: 100, returnId: ret!.id })),
+    ).rejects.toThrow(/already covered/);
+    await expect(rf.requestRefund(U("warehouse"), req({ kind: "full" }))).rejects.toThrow(
+      /partial refund for the rest/,
+    );
+    // Only the owner approves and records payment; payment needs approval, the exact amount and evidence.
+    await expect(rf.decideRefund(U("finance"), r1, true, "")).rejects.toThrow(/Only the owner/);
+    const pay = {
+      paidOn: today,
+      method: "Bank transfer",
+      reference: "TEST-RF-001",
+      amountMinor: 3000,
+      evidenceBase64: png,
+    };
+    await expect(rf.recordRefundPaid(U("owner"), r1, pay)).rejects.toThrow(
+      /approve this refund before/,
+    );
+    await rf.decideRefund(U("owner"), r1, true, "Return received");
+    await expect(
+      rf.recordRefundPaid(U("owner"), r1, { ...pay, amountMinor: 2999 }),
+    ).rejects.toThrow(/match the approved refund exactly/);
+    await expect(
+      rf.recordRefundPaid(U("owner"), r1, { ...pay, evidenceBase64: "" }),
+    ).rejects.toThrow(/evidence/);
+    await expect(
+      rf.recordRefundPaid(U("owner"), r1, { ...pay, paidOn: "2099-01-01" }),
+    ).rejects.toThrow(/future/);
+    await rf.recordRefundPaid(U("owner"), r1, pay);
+    await expect(rf.recordRefundPaid(U("owner"), r1, pay)).rejects.toThrow(/already been paid/);
+    // 2. Delivery refund: more than the delivery paid is refused; the same payment reference cannot be reused.
+    if (o.deliveryMinor > 0) {
+      await expect(
+        rf.requestRefund(U("owner"), req({ goodsMinor: 0, deliveryMinor: o.deliveryMinor + 1 })),
+      ).rejects.toThrow(/more than the delivery/);
+      const r2 = await rf.requestRefund(
+        U("owner"),
+        req({ goodsMinor: 0, deliveryMinor: o.deliveryMinor, reason: "Late delivery (test)" }),
+      );
+      await rf.decideRefund(U("owner"), r2, true, "");
+      await expect(
+        rf.recordRefundPaid(U("owner"), r2, { ...pay, amountMinor: o.deliveryMinor }),
+      ).rejects.toThrow(/already recorded on refund/);
+      await rf.recordRefundPaid(U("owner"), r2, {
+        ...pay,
+        amountMinor: o.deliveryMinor,
+        reference: "TEST-RF-002",
+      });
+    }
+    // 3. The rest of the goods: anything beyond what remains is refused; a request can be withdrawn.
+    const left = o.goodsMinor - 3000;
+    await expect(rf.requestRefund(U("owner"), req({ goodsMinor: left + 1 }))).rejects.toThrow(
+      /more than the goods paid/,
+    );
+    const r3 = await rf.requestRefund(
+      U("owner"),
+      req({ goodsMinor: left, reason: "Goodwill (test)" }),
+    );
+    await expect(rf.requestRefund(U("owner"), req({ goodsMinor: 1 }))).rejects.toThrow(
+      /more than the goods paid/,
+    );
+    await rf.cancelRefund(U("owner"), r3);
+    // 4. Reports: revenue reduced by the £30.00 refund paid; delivery shown net of its refund.
+    const month = today.slice(0, 7);
+    const sum = await fin.financeSummary(U("finance"), `${month}-01`, `${month}-31`);
+    log.push(
+      `INFO finance after refunds ${JSON.stringify({ revenue: sum.revenueMinor, refunds: sum.refunds, deliveryNet: sum.deliveryNetMinor })}`,
+    );
+    expect(sum.revenueMinor).toBe(22200 - 3000);
+    expect(sum.refunds).toMatchObject({
+      goodsRefundsMinor: 3000,
+      deliveryRefundsMinor: o.deliveryMinor,
+    });
+    const rec = await fin.reconcile(U("finance"));
+    expect(rec.ok).toBe(true);
+    expect(rec.refunds).toMatchObject({
+      overRefunded: [],
+      paidWithoutEvidence: [],
+      returnsWithoutRefund: [],
+    });
+    const events = await db().rows<{ status: string }>(
+      "SELECT status FROM order_events WHERE order_id = ? AND status LIKE 'refund%'",
+      [order],
+    );
+    expect(events.map((e) => e.status)).toContain("refunded");
+    const audits = await db().rows<{ action: string }>(
+      "SELECT action FROM audit_events WHERE action LIKE 'refund.%'",
+    );
+    expect(new Set(audits.map((a) => a.action))).toEqual(
+      new Set(["refund.request", "refund.approve", "refund.paid", "refund.cancel"]),
+    );
+    // Evidence opens for the owner and finance, never for warehouse staff.
+    const [ev] = await db().rows<{ e: string }>(
+      "SELECT evidence_media_id AS e FROM customer_refunds WHERE id = ?",
+      [r1],
+    );
+    expect((await rf.openRefundEvidence(U("finance"), ev!.e)).mime).toBe("image/png");
+    await expect(rf.openRefundEvidence(U("warehouse"), ev!.e)).rejects.toThrow();
+    // 5. Demonstration records: archived without deletion, hidden publicly and locked.
+    const cat = await import("@/server/catalogue");
+    const demoOrg = randomUUID(),
+      demoProduct = randomUUID();
+    await db().exec(
+      "INSERT INTO organisations (id, kind, name, status, mode) VALUES (?, 'artisan', 'Demo maker (test)', 'approved', 'demo')",
+      [demoOrg],
+    );
+    await db().exec(
+      "INSERT INTO artisan_profiles (organisation_id, display_name, verification_status, public_slug) VALUES (?, 'Demo maker (test)', 'demo', 'demo-maker-test')",
+      [demoOrg],
+    );
+    const [col] = await db().rows<{ id: string }>(
+      "SELECT id FROM collections WHERE slug = 'batik'",
+    );
+    await db().exec(
+      "INSERT INTO products (id, artisan_id, collection_id, slug, status, mode) VALUES (?,?,?, 'demo-product-test', 'published', 'demo')",
+      [demoProduct, demoOrg, col!.id],
+    );
+    expect(await cat.demoRecordsSummary()).toMatchObject({
+      products: 1,
+      suppliers: 1,
+      ready: true,
+    });
+    await expect(cat.archiveDemoRecords(U("finance"))).rejects.toThrow(/Only the owner/);
+    expect(await cat.archiveDemoRecords(U("owner"))).toEqual({ products: 1, suppliers: 1 });
+    const [st] = await db().rows<{ p: string; o: string }>(
+      "SELECT (SELECT status FROM products WHERE id = ?) AS p, (SELECT status FROM organisations WHERE id = ?) AS o",
+      [demoProduct, demoOrg],
+    );
+    expect(st).toEqual({ p: "archived", o: "archived" });
+    const pub = await cat.publicCatalogue();
+    expect(JSON.stringify(pub)).not.toContain("demo-maker-test");
+    expect(JSON.stringify(pub)).not.toContain("demo-product-test");
+    const sup = await import("@/server/suppliers");
+    await expect(sup.decideSupplier(U("owner"), demoOrg, "reinstate", "test")).rejects.toThrow(
+      /archived/,
+    );
+    const [aud] = await db().rows<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM audit_events WHERE action = 'catalogue.archive_demo'",
+    );
+    expect(Number(aud!.n)).toBe(1);
+    expect(await cat.demoRecordsSummary()).toMatchObject({ products: 0, suppliers: 0 });
+    pass(
+      `partial refund for the returned unit (£30.00) linked to its return; double submission ignored; same return refused twice; full refund refused once part is refunded; non-owner approval refused; payment before approval, wrong amount, missing evidence and future date refused; paid once only; delivery refund over the amount paid refused; reused payment reference refused; goods beyond what remains refused; withdrawal works; revenue £192.00 after the paid refund, delivery net shown; reconciliation clean; order history and audit trail recorded; evidence restricted to owner/finance; demonstration supplier and product archived (not deleted), hidden from the public catalogue, locked against reinstatement, audited`,
     );
     (await import("node:fs")).writeFileSync(
       process.env["HOS_E2E_LOG"] ?? "/tmp/hos-e2e-log.txt",

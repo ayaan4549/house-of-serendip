@@ -94,6 +94,15 @@ export const EMAIL_TEMPLATES = {
       SIGN_OFF,
     placeholders: ["name", "orderRef"],
   },
+  "order.refunded": {
+    label: "Refund paid",
+    category: "orders",
+    subject: "Your refund for order {{orderRef}}",
+    body:
+      "Hello {{name}},\n\nWe have refunded {{amount}} for your order {{orderRef}} (refund {{refundRef}}). Depending on your bank or card provider, it can take a few working days to appear. If you have any questions, simply reply to this email." +
+      SIGN_OFF,
+    placeholders: ["name", "orderRef", "amount", "refundRef"],
+  },
   "order.expired": {
     label: "Unpaid order released",
     category: "orders",

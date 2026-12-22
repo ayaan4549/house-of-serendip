@@ -43,20 +43,28 @@ export async function financeSummary(user: User, from: string, to: string) {
     "SELECT SUM(b.inspection_qty + b.available_qty + b.reserved_qty) AS units FROM lot_balances b JOIN inventory_lots l ON l.id = b.lot_id WHERE l.ownership = 'supplier'",
   );
   const liabilities = await supplierLiabilities();
-  const revenue = Number(sales?.revenue ?? 0) - Number(refunds?.returned ?? 0);
+  // Once refunds are recorded (database update 015), revenue is reduced by refunds actually paid in the
+  // period, and delivery charged and refunded are shown separately. Before that, returned goods are
+  // treated as refunded, as before.
+  const rf = await (await import("./refunds")).refundFigures(from, to);
+  const returned = Number(refunds?.returned ?? 0);
+  const revenue = Number(sales?.revenue ?? 0) - (rf ? rf.goodsRefundsMinor : returned);
+  const delivery = rf ? rf.deliveryIncomeMinor - rf.deliveryRefundsMinor : 0;
   const cogs = Number(sales?.cost ?? 0);
   const expenseTotal = expenses.reduce((s, e) => s + Number(e.total), 0);
   return {
     period: { from, to },
     revenueMinor: revenue,
-    returnsMinor: Number(refunds?.returned ?? 0),
+    returnsMinor: returned,
+    refunds: rf,
+    deliveryNetMinor: delivery,
     unitsSold: Number(sales?.units ?? 0),
     costOfSalesMinor: cogs,
     grossProfitMinor: revenue - cogs,
     grossMarginPct: revenue > 0 ? Math.round(((revenue - cogs) / revenue) * 10000) / 100 : null,
     expenses: expenses.map((e) => ({ category: e.category, totalMinor: Number(e.total) })),
     expensesMinor: expenseTotal,
-    netProfitMinor: revenue - cogs - expenseTotal,
+    netProfitMinor: revenue - cogs - expenseTotal + delivery,
     // Consigned stock still belongs to suppliers, so only House of Serendip-owned stock is valued as an asset.
     stockValueMinor: Number(stock?.value ?? 0),
     ownedUnits: Number(stock?.units ?? 0),
@@ -321,12 +329,15 @@ export async function reconcile(user: User) {
         ]),
       ),
     );
+  const refunds = await (await import("./refunds")).refundChecks();
   return {
     ok:
       !lotMismatch.length &&
       !reservationMismatch.length &&
       !negative.length &&
-      !unallocatedSales.length,
+      !unallocatedSales.length &&
+      (refunds?.ok ?? true),
+    refunds,
     lotMismatch: fmt(lotMismatch),
     reservationMismatch: fmt(reservationMismatch),
     negative: fmt(negative),

@@ -1010,6 +1010,12 @@ export async function decideSupplier(
     if (idn && idn.identity_status !== "verified")
       fail("Verify this artisan's identity before approving them.");
   }
+  const [org] = await db().rows<{ status: string }>(
+    "SELECT status FROM organisations WHERE id = ? AND kind = 'artisan'",
+    [artisanId],
+  );
+  if (org?.status === "archived")
+    fail("This supplier record is archived (demonstration) and cannot be changed.");
   const rule = DECISIONS[decision] ?? fail("Unknown decision.");
   const reason = text(
     reasonInput,

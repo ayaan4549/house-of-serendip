@@ -42,7 +42,13 @@ export function SignInForm({ title = "Staff sign-in" }: { title?: string }) {
   return (
     <section className="mx-auto max-w-md px-4 py-16">
       <a href="/" className="mb-8 flex items-center gap-2">
-        <img src="/logo-mark-96.png" alt="" width={40} height={40} className="h-10 w-10 rounded-sm" />
+        <img
+          src="/logo-mark-96.png"
+          alt=""
+          width={40}
+          height={40}
+          className="h-10 w-10 rounded-sm"
+        />
         <span className="font-serif text-lg">House of Serendip</span>
       </a>
       <h1 className="font-serif text-3xl">{title}</h1>

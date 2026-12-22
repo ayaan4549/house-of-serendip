@@ -414,6 +414,15 @@ House of Serendip can be installed from the browser on Android, iPhone, iPad and
 
 - **Live checks, 22 Dec (owner signed in):** database update 014 installed (14 of 14). All 15 collections live, in the sitemap and in Super Admin. All 14 Super Admin sections opened without changing records; the Audit log failed on the production database ("Illegal mix of collations") and was fixed the same day. Resend test email delivered to the staff-notifications mailbox. Hostinger's automatic deploy has twice failed to download from GitHub ("Failed to clone the repository"); pressing Redeploy with unchanged settings worked both times.
 
+## Customer refunds and demonstration records — 22 Dec 2026 (database update 015)
+
+- **Refunds** (Orders → each paid order → Refunds; Finance → Customer refunds): full or partial refunds, goods and delivery kept separate, optionally linked to a recorded return. Staff request → the owner approves or rejects (reason required) → the owner records the payment made outside the platform: date, method, reference and evidence file (all required, amount must match exactly). The customer is emailed when it is paid ("Refund paid" template). No money is moved by the system; online payments stay off.
+- **Duplicates prevented:** one record per submission (operation id); the order is locked while totals are checked; requested + approved + paid refunds can never exceed goods or delivery paid; a return can be covered by one refund; a refund is paid once; a payment method + reference can be used once; full refund refused once part is refunded.
+- **Finance:** with update 015, revenue is reduced by goods refunds paid in the period (returns alone no longer reduce it); delivery charged on dispatched orders and delivery refunds are shown separately and included in net profit. Reconciliation fails if any order is refunded beyond what was paid or a paid refund lacks evidence, and lists approved refunds unpaid after 7 days and returns with no refund decision. Every step is in the order history and audit log; evidence opens only for the owner and finance, and each view is audited.
+- Returns still move stock and reverse supplier earnings; a refund without a return (goodwill, delivery) does not change supplier earnings.
+- **Demonstration records:** Super Admin → System → "Archive demonstration records" (owner only, two-step). Archives every showcase product and supplier: hidden from all public pages, cannot be published, approved or reinstated. Nothing is deleted; previous statuses are kept in the audit log. Production had 17 showcase products and 6 showcase suppliers (all from the original demonstration import).
+- Verified locally on a real MariaDB with production's default collation: acceptance stage 13 (refunds, duplicates, reports, reconciliation, evidence access, archive) and all earlier stages pass; regular suite 186 passed.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

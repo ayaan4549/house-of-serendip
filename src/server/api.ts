@@ -2099,3 +2099,81 @@ export const setCatalogueCollectionImage = createServerFn({ method: "POST" })
       await (await import("./catalogue")).setCollectionImage(user, data.slug, data.base64);
     }),
   );
+
+// ---------------- Customer refunds ----------------
+const R = () => import("./refunds");
+export const getRefunds = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => ({ orderId: opt(obj(d), "orderId", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => (await R()).listRefunds(await signedIn(), data.orderId)),
+  );
+export const requestOrderRefund = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      orderId: str(o, "orderId", 36),
+      kind: str(o, "kind", 10) as "full" | "partial",
+      lines: (Array.isArray(o["lines"]) ? o["lines"] : []).slice(0, 100).map((l) => {
+        const x = obj(l);
+        return { lineId: str(x, "lineId", 36), quantity: int(x, "quantity") };
+      }),
+      goodsMinor:
+        o["goodsMinor"] === undefined || o["goodsMinor"] === null ? null : int(o, "goodsMinor"),
+      deliveryMinor: numOr0(o, "deliveryMinor"),
+      reason: str(o, "reason", 500),
+      returnId: opt(o, "returnId", 36),
+      operationId: str(o, "operationId", 36),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await R()).requestRefund(u, d)));
+export const decideOrderRefund = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({ id: str(o, "id", 36), approve: o["approve"] === true, note: opt(o, "note", 500) }))(
+      obj(d),
+    ),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => (await R()).decideRefund(u, d.id, d.approve, d.note)),
+  );
+export const cancelOrderRefund = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) => runAction(data, async (u, d) => (await R()).cancelRefund(u, d.id)));
+export const payOrderRefund = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    ((o) => ({
+      id: str(o, "id", 36),
+      paidOn: str(o, "paidOn", 10),
+      method: str(o, "method", 40),
+      reference: str(o, "reference", 120),
+      amountMinor: int(o, "amountMinor"),
+      evidenceBase64: str(o, "evidenceBase64", 6_000_000),
+    }))(obj(d)),
+  )
+  .handler(async ({ data }) =>
+    runAction(data, async (u, d) => {
+      const paid = await (await R()).recordRefundPaid(u, d.id, d);
+      await (
+        await import("./notifications")
+      ).refundPaid(paid.orderId, paid.reference, paid.amountMinor);
+    }),
+  );
+export const openRefundEvidence = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => ({ id: str(obj(d), "id", 36) }))
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => (await R()).openRefundEvidence(await signedIn(), data.id)),
+  );
+
+// ---------------- Demonstration records ----------------
+export const getDemoRecords = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const { requireRole } = await import("./auth");
+    requireRole(await currentUser(), ["owner"]);
+    return (await import("./catalogue")).demoRecordsSummary();
+  }),
+);
+export const archiveDemoRecords = createServerFn({ method: "POST" }).handler(async () =>
+  catalogueSafely(async () => {
+    sameOrigin();
+    const r = await (await import("./catalogue")).archiveDemoRecords(await signedIn());
+    return `Archived ${r.products} demonstration products and ${r.suppliers} demonstration suppliers. Nothing was deleted.`;
+  }),
+);
