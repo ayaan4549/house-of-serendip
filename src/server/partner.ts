@@ -14,7 +14,7 @@ import { can } from "../lib/permissions";
 import { CatalogueError } from "./catalogue";
 import { db, tx, type Db } from "./db";
 import { notify } from "./suppliers";
-import { platformOrg, storePrivate } from "./srilanka";
+import { platformOrg, postPartnerFeeExpense, storePrivate } from "./srilanka";
 
 export class PartnerError extends CatalogueError {}
 const fail = (m: string): never => {
@@ -558,6 +558,7 @@ export async function recordRemittanceSent(
         );
         if (x.affectedRows !== 1)
           fail("A partner fee in this remittance has changed. Prepare it again.");
+        await postPartnerFeeExpense(d, i.item_id, user.id);
       }
     }
     await audit(d, user.id, null, "remittance.sent", "partner_remittance", id, "success", {

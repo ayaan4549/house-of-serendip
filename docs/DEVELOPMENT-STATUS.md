@@ -332,6 +332,31 @@ Built; 165 automated tests passing (8 new for permissions and receipt integrity)
 - Pending, approved and rejected trade customers can all sign in. Their account page shows a trade section: status, the £150 minimum, payment in full before dispatch, delivery within Great Britain, and whether trade ordering is open.
 - Orders from unapproved trade accounts are refused by the server.
 
+## Business acceptance test (22 Dec 2026)
+
+**Method**
+- The full business flow was run on a real, throwaway local MariaDB 10.11 database: all 13 updates, then test records only.
+- Script: `src/test/acceptance-e2e.test.ts`. Run it with `HOS_E2E_DATABASE_URL=mysql://…/scratch`; the normal test suite skips it.
+- Every Super Admin tab (14), Sri Lanka Operations section (13), artisan section (11 × English, Sinhala and Tamil), the public pages and the printed documents were opened at 1280 px and 390 px by a headless browser against the local production build.
+- Production received read-only checks only. No test records were added to production.
+
+**Passed (9 stages)**
+1. Set-up: collections, delivery tariff, all switches off.
+2. Assisted artisan registration, NIC check, consent, activation code and NIC sign-in. The NIC is stored only encrypted.
+3. Artisan approval, consignment agreement, product submission and approval at the agreed rate. The artisan's dashboard hides UK pricing.
+4. Sri Lanka collection, inspection, goods received note, export shipment and dispatch.
+5. UK import: landed cost £11.50 per unit (supplier £10.00 + freight £1.50; recoverable VAT excluded), approved by finance; receiving with damage; UK inspection; pricing (61.67% margin, 160.87% markup); packed size; publish.
+6. Retail customer: sign-up, wrong password refused, password reset link works once, Northern Ireland address refused, order £60.00 + £4.95 delivery, owner records payment, fulfilment with tracking, stock updated.
+7. Trade customer: application with business details, pending sign-in at retail prices, cannot order, warehouse cannot approve, owner approves, £90 refused under the £150 minimum, £162 order fulfilled.
+8. Settlement £110 at the agreed rate; remittance £185 (artisans £110, fee £50, expense £25). The transfer is blocked until the agreement is signed (letterhead confirmed), the bank account is verified and the amount is exact. The settlement then shows "remitted", not paid. Over-payment is refused, the recorder cannot verify their own payment, two LKR instalments complete it, the remittance is reconciled, and the artisan sees both payments.
+9. Staff invitation with authenticator code; assisted recovery needing the head's approval; finance summary (revenue £222.00, cost of sales £126.50, gross £95.50, expenses £75.00, net £20.50); stock reconciliation clean; executive and operations dashboards; restricted actions refused for officer, artisan, customer and warehouse; wording complete in English, Sinhala and Tamil.
+
+**Bugs fixed**
+- Partner fees were left out of the profit and loss (net profit overstated). Each fee is now recorded once as a "Sri Lanka partner fees" expense when paid, directly or through a remittance. Expense reimbursements are excluded to avoid double counting.
+- Basket showed a delivery charge when nothing in it could be bought.
+- Settlement statuses "paid", "review" and "approved-demo" had no Sinhala or Tamil wording, so artisans saw raw English.
+- On phones, wide tables (Audit log, delivery bands, collection centre, expenses), chart pop-ups and the letterhead header made nine screens scroll sideways. Tables now scroll within their own box. Desktop and print are unchanged.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

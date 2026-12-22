@@ -1553,6 +1553,37 @@ export async function recordRemuneration(
     );
   });
 }
+/**
+ * Records a paid partner fee in the business expenses (profit and loss), once. Expense reimbursements are
+ * skipped: the underlying Sri Lanka expenses were already recorded when they were approved.
+ */
+export async function postPartnerFeeExpense(d: Db, remunerationId: string, userId: string) {
+  const [r] = await d.rows<{
+    kind: string;
+    description: string;
+    amount_minor: string;
+    currency: string;
+  }>("SELECT kind, description, amount_minor, currency FROM partner_remuneration WHERE id = ?", [
+    remunerationId,
+  ]);
+  if (!r || r.kind === "approved-expense-reimbursement" || r.currency !== "GBP") return;
+  const tag = `[partner-fee ${remunerationId}]`;
+  const [done] = await d.rows<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM business_expenses WHERE description LIKE ?",
+    [`%${tag}`],
+  );
+  if (Number(done?.n)) return;
+  await d.exec(
+    "INSERT INTO business_expenses (id, category, description, currency, amount_minor, incurred_on, recorded_by) VALUES (?, 'Sri Lanka partner fees', ?, 'GBP', ?, UTC_DATE(), ?)",
+    [
+      randomUUID(),
+      `${r.kind.replace(/-/g, " ")}: ${r.description}`.slice(0, 450) + ` ${tag}`,
+      Number(r.amount_minor),
+      userId,
+    ],
+  );
+}
+
 export async function progressRemuneration(
   user: User,
   id: string,
@@ -1572,6 +1603,7 @@ export async function progressRemuneration(
             [txt(reference, "Payment reference", 120), id],
           );
     if (r.affectedRows !== 1) fail("That entry cannot move to this step.");
+    if (action === "paid") await postPartnerFeeExpense(d, id, user.id);
     await audit(
       d,
       user.id,

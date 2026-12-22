@@ -202,3 +202,17 @@
     display: none;
   }
 }
+
+/* Phones: wide data tables scroll inside their own box instead of making the whole page scroll sideways,
+   and chart pop-ups stay inside the chart. Desktop layout is unchanged. (Letterhead documents excluded.) */
+@media (max-width: 639px) {
+  main table:not(.hos-lh-page) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .recharts-wrapper {
+    overflow: hidden;
+  }
+}

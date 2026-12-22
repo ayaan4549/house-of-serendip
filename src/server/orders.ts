@@ -271,7 +271,10 @@ export async function quote(d: Db, user: User | null, lines: BasketLine[]): Prom
   } catch {
     tariff = [];
   }
-  const delivery = deliveryFor(tariff, parcel);
+  // Nothing purchasable in the basket: no parcel, so no delivery charge.
+  const delivery: DeliveryQuote = parcel.length
+    ? deliveryFor(tariff, parcel)
+    : { ok: false, problem: "Add pieces that are in stock to see the delivery charge." };
   const deliveryMinor = delivery.ok ? delivery.priceMinor : 0;
   const rule = {
     minimumMinor: Number(settings["wholesale.minimumMinor"]) || 0,

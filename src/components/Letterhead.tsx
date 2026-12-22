@@ -17,7 +17,7 @@ const FONTS = `
 .hos-lh{font-family:"HOS DejaVu","DejaVu Sans",Verdana,sans-serif;color:#1d2b29;background:#fff}
 .hos-lh table.hos-lh-page{width:100%;border-collapse:collapse}
 .hos-lh thead{display:table-header-group}.hos-lh tfoot{display:table-footer-group}
-@media print{@page{size:A4;margin:12mm 17mm 10mm}.hos-lh .hos-lh-actions{display:none}.hos-lh table.hos-lh-page{height:274mm}.hos-lh tbody td{vertical-align:top}}
+@media (max-width:639px){.hos-lh table.hos-lh-page{table-layout:fixed}.hos-lh table.hos-lh-page table{display:block;max-width:100%;overflow-x:auto}}@media print{@page{size:A4;margin:12mm 17mm 10mm}.hos-lh .hos-lh-actions{display:none}.hos-lh table.hos-lh-page{height:274mm}.hos-lh tbody td{vertical-align:top}}
 `;
 
 export function LetterheadDocument({
@@ -39,7 +39,7 @@ export function LetterheadDocument({
 }) {
   const goldLine = [status, reference].filter(Boolean).join("  •  ").toUpperCase();
   return (
-    <div className="hos-lh mx-auto max-w-[210mm] p-[12mm] text-[10pt] print:max-w-none print:p-0">
+    <div className="hos-lh mx-auto max-w-[210mm] p-[4mm] text-[10pt] sm:p-[12mm] print:max-w-none print:p-0">
       <style>{FONTS}</style>
       {actions && <div className="hos-lh-actions mb-4 flex justify-end gap-2">{actions}</div>}
       <table className="hos-lh-page">
@@ -47,7 +47,7 @@ export function LetterheadDocument({
           <tr>
             <td>
               <header
-                className="mb-[6mm] flex items-start justify-between gap-4 pb-[4mm]"
+                className="mb-[6mm] flex flex-wrap items-start justify-between gap-4 pb-[4mm] sm:flex-nowrap"
                 style={{ borderBottom: `1pt solid ${GOLD}` }}
               >
                 <div className="flex items-center gap-[5mm]">

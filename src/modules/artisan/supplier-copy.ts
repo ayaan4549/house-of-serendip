@@ -147,6 +147,10 @@ const STATUS: Record<string, [string, string, string]> = {
   pending: ["Pending", "රැඳී ඇත", "நிலுவையில்"],
   verified: ["Verified", "තහවුරු කළා", "சரிபார்க்கப்பட்டது"],
   suspended: ["Suspended", "අත්හිටුවා ඇත", "இடைநிறுத்தப்பட்டது"],
+  // Settlement statuses. Pending native-speaker review.
+  review: ["Being checked", "පරීක්ෂා කරමින්", "சரிபார்க்கப்படுகிறது"],
+  "approved-demo": ["Approved (demo)", "අනුමතයි (නිදර්ශන)", "அங்கீகரிக்கப்பட்டது (மாதிரி)"],
+  paid: ["Paid", "ගෙවා ඇත", "செலுத்தப்பட்டது"],
   // Pending native-speaker review.
   remitted: [
     "Being paid through our Sri Lanka partner",
