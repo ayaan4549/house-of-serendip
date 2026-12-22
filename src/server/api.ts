@@ -1795,8 +1795,10 @@ export const getAuditLog = createServerFn({ method: "POST" })
         actor: string | null;
       }>(
         `SELECT e.created_at, e.action, e.object_type, e.outcome, a.email AS actor FROM audit_events e LEFT JOIN accounts a ON a.id = e.actor_id
-          WHERE (? = '' OR e.action LIKE CONCAT(?, '%')) ORDER BY e.created_at DESC LIMIT 300`,
-        [data.filter, data.filter],
+          ${data.filter ? "WHERE e.action LIKE ?" : ""} ORDER BY e.created_at DESC LIMIT 300`,
+        // The filter is applied by comparing against the column only: comparing two parameters/literals
+        // fails on the production server ("Illegal mix of collations").
+        data.filter ? [`${data.filter.replace(/[\\%_]/g, (c) => `\\${c}`)}%`] : [],
       );
       return rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() }));
     }),
