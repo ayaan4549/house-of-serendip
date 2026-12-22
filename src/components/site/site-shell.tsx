@@ -266,7 +266,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-primary-foreground/25 pt-8 text-lg text-primary-foreground/85">
             <p>© {new Date().getFullYear()} House of Serendip. All rights reserved.</p>
-            <div className="flex flex-wrap items-center gap-6">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-0 sm:gap-x-6">
               <a
                 href="https://www.facebook.com/HouseOfSerendip/"
                 target="_blank"
@@ -299,6 +299,18 @@ export function SiteShell({ children }: { children: ReactNode }) {
                   <circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none" />
                 </svg>
                 Instagram
+              </a>
+              <a
+                href="https://uk.pinterest.com/houseofserendipuk/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 hover:text-gold"
+                aria-label="House of Serendip on Pinterest (opens in a new tab)"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.08 3.16 9.42 7.62 11.17-.1-.95-.2-2.4.04-3.44l1.4-5.96s-.36-.72-.36-1.78c0-1.66.97-2.9 2.17-2.9 1.02 0 1.52.77 1.52 1.69 0 1.03-.65 2.57-.99 4-.28 1.19.6 2.17 1.78 2.17 2.13 0 3.77-2.25 3.77-5.5 0-2.87-2.06-4.88-5.01-4.88-3.41 0-5.42 2.56-5.42 5.21 0 1.03.4 2.14.89 2.74.1.12.11.22.08.34l-.33 1.36c-.05.22-.18.27-.41.16-1.5-.7-2.43-2.89-2.43-4.65 0-3.78 2.75-7.26 7.92-7.26 4.16 0 7.39 2.96 7.39 6.93 0 4.13-2.61 7.46-6.23 7.46-1.22 0-2.36-.63-2.75-1.38l-.75 2.85c-.27 1.04-1 2.35-1.49 3.15A12 12 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+                </svg>
+                Pinterest
               </a>
             </div>
           </div>

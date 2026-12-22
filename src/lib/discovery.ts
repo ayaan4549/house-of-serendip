@@ -95,6 +95,7 @@ export const organizationSchema = {
       sameAs: [
         "https://www.facebook.com/HouseOfSerendip/",
         "https://www.instagram.com/houseofserendipuk/",
+        "https://uk.pinterest.com/houseofserendipuk/",
       ],
       founder: { "@type": "Person", name: "Thuan Musafer" },
       address: {
