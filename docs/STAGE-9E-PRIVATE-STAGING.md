@@ -1,0 +1,16 @@
+# Stage 9E private staging deployment candidate
+20 December 2026.
+
+Hostinger account assistant confirmed separate Node.js app and basic managed PocketBase instance within current allowance, with no separate PocketBase charge. The assistant did not verify custom pb_hooks/pb_migrations, server-side transactions, independently restorable instance backups, or a documented update policy. Do not treat this as production acceptance. Existing official site and database are untouched. No real records, payments, email dispatch or schema automation.
+
+This dedicated staging-only branch adds an SSR gate that rejects requests unless HOS_STAGING_HOST exactly matches an assigned temporary *.hostingersite.com hostname and HOS_STAGING_PASSWORD is a whitespace-free secret (32–128 chars). The user must enter the secret directly in the new app's environment variables, never in Git or chat. Owner uses username owner; the Basic authentication is an outer synthetic-test gate, not the permanent Super Admin account or MFA. It protects SSR routes and the staging health check; static bundles are public and must contain no secrets or genuine records. Enforce Hostinger HTTPS and verify access controls after deployment. Wrong host/unset configuration returns 503. Do not merge the staging gate onto the production branch.
+
+Authenticated GET /__hos-staging/health requests the *same staging hostname* /api/health without credentials, reports only reachability and keeps commerce/payments/email disabled. Health alone does not prove write persistence or authorization, and no database migrations execute.
+
+Local checks: TypeScript and production build passed, 27/27 local backend tests. Built-server unauthenticated storefront/admin/artisan/checkout/health returned 401 and authenticated synthetic storefront returned 200; official hostname rejected. No public backend release or real email.
+
+Next: add a new temporary Node app from this branch, verify fail-closed without configuration, attach a dedicated basic PocketBase only at no cost. User configures two staging variables securely. Separate schema import approval is still required; use isolated test records only. Before any real commercial data: resolve trusted transactional persistence, DB backup/restore and MFA/security maintenance, activate upload scanning and durable storage, and test the complete commerce workflow. No paid services or changes to other sites.
+
+
+## 20 Dec 2026 — Stage 9E follow-up
+Hostinger environment-variable list now shows both required names; no secret value was read. Anonymous staging request still returned the fail-closed configuration message after a completed redeployment. No authenticated check yet. Added non-secret runtime configuration reason logging (never secret values) and pinned read-only PocketBase pilot adapter specifically to the isolated moral-lemonchiffon-crow-01.hostingersite.com origin; official domain and other origins rejected. Local tests 29/29, both TypeScript checks and production build passed. Changes require updated staging archive deployment. No database schema applied, no genuine records, payment, email, production changes or additional charges. Schema import remains subject to separate approval; transactional writes and recovery remain unverified.
