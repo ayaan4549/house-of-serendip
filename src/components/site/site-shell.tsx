@@ -52,7 +52,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
                 House of Serendip
               </span>
               <span className="mt-1 block text-[0.58rem] tracking-[.24em] uppercase">
-                Crafted in Sri Lanka
+                Sri Lankan craft
               </span>
             </span>
           </Link>
@@ -268,9 +268,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-primary-foreground/25 pt-8 text-lg text-primary-foreground/85">
             <div>
               <p>© {new Date().getFullYear()} House of Serendip. All rights reserved.</p>
-              <p className="mt-2 font-semibold text-gold">Powered by {COMPANY.name}</p>
               {/* UK companies must show these four details on their website. */}
-              <p className="mt-1 max-w-3xl text-base">
+              <p className="mt-2 max-w-3xl text-base">
                 House of Serendip is a trading name of {COMPANY.name}, registered in{" "}
                 {COMPANY.registeredIn}, company number {COMPANY.number}. Registered office:{" "}
                 {COMPANY.office}.

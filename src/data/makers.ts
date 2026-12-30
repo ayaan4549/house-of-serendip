@@ -13,6 +13,8 @@ export type Maker = {
   story: string;
   /** What they make, when written separately. */
   makes?: string;
+  /** Where their pieces are made, e.g. Glasgow. Shown on their page and every product. */
+  madeIn?: string;
   image?: string;
 };
 

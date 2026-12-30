@@ -429,6 +429,8 @@ House of Serendip can be installed from the browser on Android, iPhone, iPad and
 - **Super Admin → Artisan pages** (owner only): write, add a photo, publish or take down. Text an artisan types in their portal is never shown publicly; the owner can copy it across.
 - **Permission:** a real artisan's page needs recorded permission and how it was given. Withdrawing it hides the name, page and photo, and only the owner can publish again. Until 016 is installed no real artisan profile is shown.
 - **Fixed:** the artisan, price and stock filters now work inside a collection.
+- **Origin:** a real artisan's page must say where the pieces are made; it shows as "Handmade in …" on the page and every product. The header line is "Sri Lankan craft", because some pieces are made in Glasgow.
+- **Clothing** collection added by update 016 (coming soon until published).
 - **Company:** the footer and letterhead name Groera Limited (SC855494), details in `src/lib/company.ts`.
 - **To release:** Hostinger backup, install updates 015 and 016 from System, then check the pages.
 

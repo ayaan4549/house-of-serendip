@@ -760,6 +760,7 @@ export const saveArtisanPage = createServerFn({ method: "POST" })
       region: str(o, "region", 200),
       about: str(o, "about", 4100),
       makes: str(o, "makes", 2100),
+      madeIn: str(o, "madeIn", 200),
       consent: o["consent"] === true,
       consentNote: str(o, "consentNote", 600),
       publish: o["publish"] === true,

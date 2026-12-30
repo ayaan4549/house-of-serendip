@@ -58,6 +58,7 @@ type Row = {
   page_region: string | null;
   about: string | null;
   makes: string | null;
+  made_in: string | null;
   page_status: "draft" | "published" | null;
   consent_note: string | null;
   version: number | null;
@@ -71,9 +72,9 @@ async function rows(where: string, params: string[] = []): Promise<Row[]> {
             ap.attribution_consent_at, o.mode, o.status AS org_status, m.storage_key AS image_key, m.id AS image_id,
             ${
               ready
-                ? `pg.title AS page_title, pg.craft AS page_craft, pg.region AS page_region, pg.about, pg.makes, pg.status AS page_status,
+                ? `pg.title AS page_title, pg.craft AS page_craft, pg.region AS page_region, pg.about, pg.makes, pg.made_in, pg.status AS page_status,
                    pg.consent_note, pg.version, pm.storage_key AS photo_key, pm.id AS photo_id`
-                : `NULL AS page_title, NULL AS page_craft, NULL AS page_region, NULL AS about, NULL AS makes, NULL AS page_status,
+                : `NULL AS page_title, NULL AS page_craft, NULL AS page_region, NULL AS about, NULL AS makes, NULL AS made_in, NULL AS page_status,
                    NULL AS consent_note, NULL AS version, NULL AS photo_key, NULL AS photo_id`
             }
        FROM artisan_profiles ap JOIN organisations o ON o.id = ap.organisation_id LEFT JOIN media_assets m ON m.id = ap.image_media_id
@@ -119,6 +120,7 @@ export async function publicMakers(): Promise<Maker[]> {
         region: (own ? r.page_region : r.region_label) ?? "",
         story: (own ? r.about : r.story) ?? "",
         ...(makesText(r) ? { makes: makesText(r) } : {}),
+        ...(r.made_in ? { madeIn: r.made_in } : {}),
         // Examples keep their illustrative picture unless another one is uploaded.
         ...("image" in photo || r.mode === "verified" ? photo : image(r.image_key, r.image_id)),
       };
@@ -157,6 +159,7 @@ export async function adminArtisanPages(user: User) {
           region: (own ? r.page_region : r.region_label || r.district) ?? "",
           about: (own ? r.about : r.mode === "demo" ? r.story : "") ?? "",
           makes: makesText(r),
+          madeIn: r.made_in ?? "",
           consentNote: r.consent_note ?? "",
           photo:
             ("image" in photo
@@ -193,6 +196,7 @@ export type ArtisanPageInput = {
   region: string;
   about: string;
   makes: string;
+  madeIn: string;
   consent: boolean;
   consentNote: string;
   publish: boolean;
@@ -229,6 +233,7 @@ export async function saveArtisanPage(user: User, input: ArtisanPageInput): Prom
     region: text(input.region, "Region", 180),
     about: text(input.about, "About the artisan", 4000, input.publish),
     makes: text(input.makes, "What they make", 2000),
+    madeIn: text(input.madeIn, "Where it is made", 120),
     note: text(input.consentNote, "How permission was given", 500),
   };
   await tx(async (d) => {
@@ -242,6 +247,8 @@ export async function saveArtisanPage(user: User, input: ArtisanPageInput): Prom
     if (a.mode === "verified") {
       if (input.publish && a.status !== "approved")
         fail("Approve this artisan in Suppliers & agreements before publishing their page.");
+      if (input.publish && !f.madeIn)
+        fail("Enter where their pieces are made, for example Glasgow or Kandy.");
       if (input.publish && !input.consent)
         fail("Record the artisan's permission before publishing their page.");
       if (input.consent && !a.consent && !f.note)
@@ -254,15 +261,15 @@ export async function saveArtisanPage(user: User, input: ArtisanPageInput): Prom
     const status = input.publish ? "published" : "draft";
     if (now)
       await d.exec(
-        `UPDATE artisan_pages SET title = ?, craft = ?, region = ?, about = ?, makes = ?, status = ?, consent_note = ?,
+        `UPDATE artisan_pages SET title = ?, craft = ?, region = ?, about = ?, makes = ?, made_in = ?, status = ?, consent_note = ?,
                 version = version + 1, updated_by = ?, updated_at = UTC_TIMESTAMP(6) WHERE organisation_id = ?`,
-        [f.title, f.craft, f.region, f.about, f.makes, status, f.note, user.id, input.id],
+        [f.title, f.craft, f.region, f.about, f.makes, f.madeIn, status, f.note, user.id, input.id],
       );
     else
       await d.exec(
-        `INSERT INTO artisan_pages (organisation_id, title, craft, region, about, makes, status, consent_note, updated_by)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [input.id, f.title, f.craft, f.region, f.about, f.makes, status, f.note, user.id],
+        `INSERT INTO artisan_pages (organisation_id, title, craft, region, about, makes, made_in, status, consent_note, updated_by)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [input.id, f.title, f.craft, f.region, f.about, f.makes, f.madeIn, status, f.note, user.id],
       );
     // The address is fixed the first time, so shared links keep working if the name changes later.
     if (!a.slug)

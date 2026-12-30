@@ -76,6 +76,9 @@ function ArtisanPage() {
             )}
             <h1 className="mt-4 break-words text-4xl md:text-5xl">{maker.title}</h1>
             {maker.region && <p className="mt-4 text-primary-foreground/90">{maker.region}</p>}
+            {maker.madeIn && (
+              <p className="mt-2 font-medium text-gold">Handmade in {maker.madeIn}</p>
+            )}
           </div>
           {maker.image && (
             <img

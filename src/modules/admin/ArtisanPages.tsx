@@ -128,6 +128,7 @@ function PageForm({
             region: f.region,
             about: f.about,
             makes: f.makes,
+            madeIn: f.madeIn,
             consent: f.consent,
             consentNote: f.consentNote,
             publish,
@@ -243,6 +244,20 @@ function PageForm({
             value={f.makes}
             onChange={set("makes")}
           />
+        </div>
+        <div>
+          <Label htmlFor="ap-made">Where their pieces are made</Label>
+          <Input
+            id="ap-made"
+            maxLength={120}
+            value={f.madeIn}
+            onChange={set("madeIn")}
+            placeholder="For example: Glasgow"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Shown as “Handmade in …” on their page and on every one of their products. It must be
+            where the pieces are really made, not where the artisan is from.
+          </p>
         </div>
         {real && (
           <div className="rounded-md border p-4">

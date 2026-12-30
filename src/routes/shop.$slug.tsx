@@ -148,6 +148,7 @@ function ProductDetail({ product }: { product: Product }) {
               {maker.title}
             </Link>
             {showcase ? " · Showcase example" : ""}
+            {maker.madeIn && <span className="block">Handmade in {maker.madeIn}</span>}
           </p>
         ) : product.makerBrand ? (
           <p className="mt-2 font-medium text-muted-foreground">

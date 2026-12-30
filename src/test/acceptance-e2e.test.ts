@@ -885,6 +885,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       "paper-stationery",
       "bags-accessories",
       "gifts-gift-sets",
+      "clothing",
     ])
       expect(slugs).toContain(s);
     expect(admin0.collections.filter((c) => c.products > 0).map((c) => c.slug)).toEqual(["batik"]);
@@ -1342,6 +1343,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       region: "Galle",
       about: "About text written by the Super Admin.",
       makes: "Scarves and wall hangings.",
+      madeIn: "Galle",
       consent: true,
       consentNote: "Signed form (test)",
       publish: true,
@@ -1361,6 +1363,9 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
     await expect(
       pages.saveArtisanPage(U("owner"), await input({ consent: false })),
     ).rejects.toThrow(/permission/);
+    await expect(pages.saveArtisanPage(U("owner"), await input({ madeIn: "" }))).rejects.toThrow(
+      /where their pieces are made/,
+    );
     await expect(pages.saveArtisanPage(U("owner"), await input({ about: " " }))).rejects.toThrow(
       /About the artisan is required/,
     );
@@ -1385,6 +1390,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       title: "Test Batik Works",
       story: "About text written by the Super Admin.",
       makes: "Scarves and wall hangings.",
+      madeIn: "Galle",
     });
     expect(now.product).toMatchObject({ makerId: now.maker!.id, makerBrand: "Test Batik Works" });
     const slug = now.maker!.id;
