@@ -9,7 +9,10 @@ export type Maker = {
   title: string;
   craft: string;
   region: string;
+  /** Who they are and how they work. */
   story: string;
+  /** What they make, when written separately. */
+  makes?: string;
   image?: string;
 };
 
@@ -22,6 +25,8 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     story:
       "Imagine a studio where designs are sketched in pencil, traced in hot wax and dipped colour by colour over several days. This is the kind of maker we hope to introduce here.",
     image: makerBatik,
+    makes:
+      "An artisan's own list goes here: for example wall hangings, scarves and cushion covers, each waxed and dyed by hand.",
   },
   {
     id: "handloom-workshop",
@@ -31,6 +36,8 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     story:
       "Picture a handful of wooden looms and weavers who set every stripe by eye. Stories like this will be replaced with real makers' own words once they join.",
     image: makerLoom,
+    makes:
+      "An artisan's own list goes here: for example throws, tote bags and table linen woven on wooden looms.",
   },
   {
     id: "woodcarver",
@@ -40,6 +47,7 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     story:
       "Think of a carver who learned at a relative's side and shapes each mask and figure with a few well-worn chisels. A real profile will take this place when our first carver signs up.",
     image: makerWood,
+    makes: "An artisan's own list goes here: for example carved animals, masks and small figures.",
   },
   {
     id: "jewellery-bench",
@@ -48,6 +56,8 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     region: "Illustrative setting: a small bench workshop",
     story:
       "An example of the bench jewellers we hope to work with, setting stones and finishing metal by hand in small numbers.",
+    makes:
+      "An artisan's own list goes here: for example earrings, pendants and rings set with Sri Lankan stones.",
   },
   {
     id: "potter",
@@ -55,6 +65,8 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     craft: "Pottery",
     region: "Illustrative setting: a family pottery",
     story: "An example of a potter throwing terracotta on the wheel and firing in small batches.",
+    makes:
+      "An artisan's own list goes here: for example bowls, pots and planters fired in small batches.",
   },
   {
     id: "weaver",
@@ -63,6 +75,8 @@ const DEMO_MAKERS: Omit<Maker, "mode">[] = [
     region: "Illustrative setting: a home weaving group",
     story:
       "An example of the weavers and coconut-shell craftspeople we hope to feature, making useful things for the home.",
+    makes:
+      "An artisan's own list goes here: for example baskets, mats and coconut-shell pieces for the home.",
   },
 ];
 

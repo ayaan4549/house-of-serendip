@@ -137,13 +137,25 @@ function ProductDetail({ product }: { product: Product }) {
       <div className="min-w-0">
         <p className="eyebrow text-gold-deep">{categoryName(product.category)}</p>
         <h1 className="mt-3 text-4xl leading-tight md:text-5xl">{product.name}</h1>
-        {product.makerBrand && (
+        {maker ? (
+          <p className="mt-2 font-medium text-muted-foreground">
+            By{" "}
+            <Link
+              to="/artisans/$slug"
+              params={{ slug: maker.id }}
+              className="underline underline-offset-4 hover:text-primary"
+            >
+              {maker.title}
+            </Link>
+            {showcase ? " · Showcase example" : ""}
+          </p>
+        ) : product.makerBrand ? (
           <p className="mt-2 font-medium text-muted-foreground">
             {[product.makerBrand, product.makerRegion, showcase ? "Showcase example" : null]
               .filter(Boolean)
               .join(" · ")}
           </p>
-        )}
+        ) : null}
         <p className="mt-3 text-2xl font-medium">
           {formatGBP(currentPrice)}{" "}
           {showcase && (
@@ -202,6 +214,13 @@ function ProductDetail({ product }: { product: Product }) {
               {maker.mode === "demo" ? " · Showcase example, not a real partner" : ""}
             </p>
             <p className="mt-2 text-muted-foreground">{maker.story}</p>
+            <Link
+              to="/artisans/$slug"
+              params={{ slug: maker.id }}
+              className="mt-3 inline-block font-medium text-primary underline underline-offset-4"
+            >
+              See everything from {maker.title}
+            </Link>
           </>
         ) : null}
 

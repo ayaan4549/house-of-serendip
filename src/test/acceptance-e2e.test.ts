@@ -87,7 +87,7 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
   beforeAll(async () => {
     const { runPendingMigrations } = await import("@/server/migrations");
     const applied = await runPendingMigrations();
-    expect(applied.length).toBe(15);
+    expect(applied.length).toBe(16);
     const { db } = await import("@/server/db");
     const platform = randomUUID();
     await db().exec(
@@ -1316,6 +1316,132 @@ describe.skipIf(!URL_)("business acceptance (real database, local test records)"
       process.env["HOS_E2E_LOG"] ?? "/tmp/hos-e2e-log.txt",
       log.join("\n") + "\n",
     );
+  });
+
+  it("14. Artisan pages: only the Super Admin edits them, permission is required, and withdrawing it hides everything", async () => {
+    const pages = await import("@/server/artisan-pages");
+    const cat = await import("@/server/catalogue");
+    const sup = await import("@/server/suppliers");
+    const { db } = await import("@/server/db");
+    const id = ctx["artisanOrg"]!;
+    const find = async () =>
+      (await pages.adminArtisanPages(U("owner"))).artisans.find((a) => a.id === id)!;
+    const live = async () => {
+      cat.invalidateCatalogue();
+      const c = (await cat.publicCatalogue())!;
+      return {
+        maker: c.makers.find((m) => m.mode === "verified"),
+        product: c.products.find((p) => p.name === "Test batik scarf"),
+      };
+    };
+    const input = async (over = {}) => ({
+      id,
+      version: (await find()).page.version,
+      title: "Test Batik Works",
+      craft: "Batik",
+      region: "Galle",
+      about: "About text written by the Super Admin.",
+      makes: "Scarves and wall hangings.",
+      consent: true,
+      consentNote: "Signed form (test)",
+      publish: true,
+      ...over,
+    });
+    // Nobody else can use it: not other staff, not the artisan.
+    for (const who of ["finance", "slhead", "artisan"]) {
+      await expect(pages.adminArtisanPages(U(who))).rejects.toThrow(/Only the Super Admin/);
+      await expect(pages.saveArtisanPage(U(who), await input())).rejects.toThrow(
+        /Only the Super Admin/,
+      );
+      await expect(pages.setArtisanPhoto(U(who), id, PHOTO)).rejects.toThrow(
+        /Only the Super Admin/,
+      );
+    }
+    // Permission first: no publishing, note or photo without it.
+    await expect(
+      pages.saveArtisanPage(U("owner"), await input({ consent: false })),
+    ).rejects.toThrow(/permission/);
+    await expect(pages.saveArtisanPage(U("owner"), await input({ about: " " }))).rejects.toThrow(
+      /About the artisan is required/,
+    );
+    await expect(
+      pages.saveArtisanPage(U("owner"), await input({ consentNote: "" })),
+    ).rejects.toThrow(/how and when/);
+    await expect(pages.setArtisanPhoto(U("owner"), id, PHOTO)).rejects.toThrow(/Save the page/);
+    await pages.saveArtisanPage(
+      U("owner"),
+      await input({ consent: false, publish: false, consentNote: "" }),
+    );
+    await expect(pages.setArtisanPhoto(U("owner"), id, PHOTO)).rejects.toThrow(/permission/);
+    expect(await live()).toMatchObject({ maker: undefined });
+    // A saved draft with permission is still private.
+    await pages.saveArtisanPage(U("owner"), await input({ publish: false }));
+    expect((await live()).maker).toBeUndefined();
+    // Published: page, photo, and the product points to it.
+    await pages.setArtisanPhoto(U("owner"), id, PHOTO);
+    await pages.saveArtisanPage(U("owner"), await input());
+    let now = await live();
+    expect(now.maker).toMatchObject({
+      title: "Test Batik Works",
+      story: "About text written by the Super Admin.",
+      makes: "Scarves and wall hangings.",
+    });
+    expect(now.product).toMatchObject({ makerId: now.maker!.id, makerBrand: "Test Batik Works" });
+    const slug = now.maker!.id;
+    const photo = now.maker!.image!.replace("/media/", "");
+    expect((await cat.mediaBytes(photo))?.mime).toBe("image/jpeg");
+    // Two people editing at once cannot overwrite each other, and a rename keeps the address.
+    await expect(pages.saveArtisanPage(U("owner"), await input({ version: 1 }))).rejects.toThrow(
+      /changed somewhere else/,
+    );
+    await pages.saveArtisanPage(U("owner"), await input({ title: "Renamed Works" }));
+    expect((await live()).maker).toMatchObject({ id: slug, title: "Renamed Works" });
+    // The artisan's own profile text never reaches the public page.
+    const profile = {
+      displayName: "Test Batik Works",
+      legalName: "",
+      tradingName: "",
+      brandName: "",
+      district: "Galle",
+      phone: "",
+      craft: "Batik",
+      registrationRef: "",
+      story: "Text typed by the artisan",
+      locale: "en",
+      publicConsent: true,
+    };
+    await sup.updateOwnProfile(U("artisan"), profile);
+    expect(JSON.stringify(await live())).not.toContain("Text typed by the artisan");
+    expect((await find()).theirWords).toBe("Text typed by the artisan");
+    // Withdrawing permission hides name, page and photo, and ticking it again does not republish.
+    await sup.updateOwnProfile(U("artisan"), { ...profile, publicConsent: false });
+    now = await live();
+    expect(now.maker).toBeUndefined();
+    expect(now.product?.makerBrand).toBeUndefined();
+    expect(await cat.mediaBytes(photo)).toBeNull();
+    await sup.updateOwnProfile(U("artisan"), profile);
+    expect((await live()).maker).toBeUndefined();
+    // Republished, then suspended: the page goes too.
+    await pages.saveArtisanPage(U("owner"), await input());
+    expect((await live()).maker?.id).toBe(slug);
+    await sup.decideSupplier(U("owner"), id, "suspend", "Test", false);
+    expect((await live()).maker).toBeUndefined();
+    await sup.decideSupplier(U("owner"), id, "reinstate", "", false);
+    // A replaced photo is no longer served.
+    await pages.setArtisanPhoto(U("owner"), id, null);
+    expect(await cat.mediaBytes(photo)).toBeNull();
+    const actions = await db().rows<{ action: string }>(
+      "SELECT DISTINCT action FROM audit_events WHERE action LIKE 'artisan_page.%'",
+    );
+    expect(new Set(actions.map((a) => a.action))).toEqual(
+      new Set([
+        "artisan_page.save_draft",
+        "artisan_page.publish",
+        "artisan_page.photo",
+        "artisan_page.photo_removed",
+      ]),
+    );
+    pass("artisan pages are Super Admin only, need permission, and disappear when it is withdrawn");
   });
 });
 

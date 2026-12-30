@@ -675,7 +675,10 @@ export async function receiveGoods(
       [importId],
     );
     // Suppliers whose goods came through Sri Lanka operations hear that their goods reached the UK.
-    const [origin] = await d.rows<{ origin: string }>("SELECT origin FROM import_shipments WHERE id = ?", [importId]);
+    const [origin] = await d.rows<{ origin: string }>(
+      "SELECT origin FROM import_shipments WHERE id = ?",
+      [importId],
+    );
     if (origin?.origin === "sri-lanka-operations") {
       const { notifyShipmentSuppliers } = await import("./srilanka");
       await notifyShipmentSuppliers(d, importId, "shipment.received-uk");

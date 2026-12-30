@@ -135,10 +135,12 @@ export default {
       if (request.method === "GET" || request.method === "HEAD") {
         // The sitemap lists every visible collection from the database (falls back to the built-in list).
         let slugs: string[] | undefined;
+        let artisans: string[] | undefined;
         if (enabled && (url.pathname === "/sitemap.xml" || url.pathname === "/llms.txt")) {
           slugs = await import("./server/catalogue")
             .then(async ({ publicCatalogue }) => {
               const c = await publicCatalogue();
+              artisans = c?.makers.filter((m) => m.mode === "verified").map((m) => m.id);
               return c
                 ? c.collections
                     .filter((x) => x.status === "published" || x.status === "upcoming")
@@ -150,7 +152,7 @@ export default {
         }
         const resources: Record<string, [string, string]> = {
           "/robots.txt": [robotsText(enabled), "text/plain; charset=utf-8"],
-          "/sitemap.xml": [sitemapXml(slugs), "application/xml; charset=utf-8"],
+          "/sitemap.xml": [sitemapXml(slugs, artisans), "application/xml; charset=utf-8"],
           "/llms.txt": [llmsText(slugs), "text/plain; charset=utf-8"],
         };
         if (Object.hasOwn(resources, url.pathname)) {

@@ -11,6 +11,7 @@ import {
 import { bundledKey, mediaUrl } from "@/modules/catalogue/media-url";
 import type { PublicCatalogue } from "@/modules/catalogue/catalogue-context";
 import { audit, type User } from "./auth";
+import { photoAllowed, publicMakers } from "./artisan-pages";
 import { db, tx, type Db } from "./db";
 
 export class CatalogueError extends Error {}
@@ -330,21 +331,8 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
        FROM collections c JOIN collection_translations t ON t.collection_id = c.id AND t.locale = 'en' LEFT JOIN media_assets m ON m.id = c.hero_id
        ${(await parentSql()).join}`,
   );
-  const makers = await db().rows<{
-    organisation_id: string;
-    public_slug: string;
-    display_name: string;
-    craft: string | null;
-    region_label: string | null;
-    story: string | null;
-    mode: "demo" | "verified";
-    image_key: string | null;
-    image_id: string | null;
-  }>(
-    `SELECT ap.organisation_id, ap.public_slug, ap.display_name, ap.craft, ap.region_label, ap.story, o.mode, m.storage_key AS image_key, m.id AS image_id
-       FROM artisan_profiles ap JOIN organisations o ON o.id = ap.organisation_id LEFT JOIN media_assets m ON m.id = ap.image_media_id
-      WHERE ap.public_slug IS NOT NULL AND o.status = 'approved'`,
-  );
+  const makers = await publicMakers();
+  const makerById = new Map(makers.map((m) => [m.id, m]));
   const rows = await db().rows<ProductRow>(
     PRODUCT_SQL +
       " WHERE p.status = 'published' AND po.status = 'approved' AND c.status IN ('published','upcoming') ORDER BY p.featured DESC, t.title",
@@ -372,24 +360,21 @@ export async function publicCatalogue(): Promise<PublicCatalogue | null> {
         ...(r.colours ? { colours: r.colours } : {}),
         gallery: images.map((m, i) => ({ src: m.url, label: `${r.title} — image ${i + 1}` })),
         ...(r.mode === "verified" ? { available: Number(r.available ?? 0) } : {}),
-        // A genuine supplier brand is shown only with their recorded consent.
+        // A genuine artisan is named only with their recorded consent, using the name on their page if they have one.
         ...(r.mode === "verified" && r.attribution_consent_at
-          ? { makerBrand: r.brand_name || r.artisan_name }
-          : {}),
+          ? {
+              makerBrand:
+                makerById.get(r.maker_slug ?? "")?.title || r.brand_name || r.artisan_name,
+            }
+          : r.mode === "demo" && makerById.has(r.maker_slug ?? "")
+            ? { makerBrand: makerById.get(r.maker_slug!)!.title }
+            : {}),
       };
     });
   const value: PublicCatalogue = {
     source: "database",
     products,
-    makers: makers.map((m) => ({
-      mode: m.mode,
-      id: m.public_slug,
-      title: m.display_name,
-      craft: m.craft ?? "",
-      region: m.region_label ?? "",
-      story: m.story ?? "",
-      ...(m.image_key ? { image: mediaUrl(m.image_key, m.image_id ?? undefined) } : {}),
-    })),
+    makers,
     collections: cols.map((c) => ({
       id: c.slug as Collection["id"],
       slug: c.slug,
@@ -831,7 +816,7 @@ export async function mediaBytes(id: string): Promise<{ mime: string; bytes: Buf
     "SELECT m.mime_type, b.bytes FROM media_assets m JOIN media_blobs b ON b.media_id = m.id WHERE m.id = ? AND m.status = 'approved'",
     [id],
   );
-  return r ? { mime: r.mime_type, bytes: r.bytes } : null;
+  return r && (await photoAllowed(id)) ? { mime: r.mime_type, bytes: r.bytes } : null;
 }
 
 // ---------------- collections ----------------

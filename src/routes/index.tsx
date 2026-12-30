@@ -166,7 +166,7 @@ function Home() {
             </div>
             <div className="grid gap-6 md:grid-cols-3">
               {makersWithImages.map((m) => (
-                <Link to="/artisans" key={m.id} className="group">
+                <Link to="/artisans/$slug" params={{ slug: m.id }} key={m.id} className="group">
                   <img
                     src={m.image}
                     alt={m.mode === "demo" ? m.title + " — illustrative scene" : m.title}

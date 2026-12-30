@@ -423,6 +423,15 @@ House of Serendip can be installed from the browser on Android, iPhone, iPad and
 - **Demonstration records:** Super Admin → System → "Archive demonstration records" (owner only, two-step). Archives every showcase product and supplier: hidden from all public pages, cannot be published, approved or reinstated. Nothing is deleted; previous statuses are kept in the audit log. Production had 17 showcase products and 6 showcase suppliers (all from the original demonstration import).
 - Verified locally on a real MariaDB with production's default collation: acceptance stage 13 (refunds, duplicates, reports, reconciliation, evidence access, archive) and all earlier stages pass; regular suite 186 passed.
 
+## Artisan pages and Groera Limited (30 Dec 2026, branch `feature/artisan-pages`; NOT live, needs database update 016)
+
+- **Artisan pages** `/artisans/<slug>`: photo, craft, region, about, what they make, and all their products. Linked from product cards, product pages, collections, the homepage and Our artisans. Examples have pages too, labelled and hidden from search engines.
+- **Super Admin → Artisan pages** (owner only): write, add a photo, publish or take down. Text an artisan types in their portal is never shown publicly; the owner can copy it across.
+- **Permission:** a real artisan's page needs recorded permission and how it was given. Withdrawing it hides the name, page and photo, and only the owner can publish again. Until 016 is installed no real artisan profile is shown.
+- **Fixed:** the artisan, price and stock filters now work inside a collection.
+- **Company:** the footer and letterhead name Groera Limited (SC855494), details in `src/lib/company.ts`.
+- **To release:** Hostinger backup, install updates 015 and 016 from System, then check the pages.
+
 ## Release
 
 See `docs/PRODUCTION-RELEASE.md` for the production runbook (database, secrets, migrations, backups, rollback and checks). Staging test data stays on staging; production starts from an empty database.

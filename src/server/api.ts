@@ -741,6 +741,56 @@ export const getAdminSupplier = createServerFn({ method: "GET" })
     }),
   );
 
+// ---------------- artisan pages (Super Admin only) ----------------
+export const getArtisanPages = createServerFn({ method: "GET" }).handler(async () =>
+  catalogueSafely(async () => {
+    const { adminArtisanPages } = await import("./artisan-pages");
+    return adminArtisanPages(await staff("owner"));
+  }),
+);
+
+export const saveArtisanPage = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      version: int(o, "version"),
+      title: str(o, "title", 200),
+      craft: str(o, "craft", 200),
+      region: str(o, "region", 200),
+      about: str(o, "about", 4100),
+      makes: str(o, "makes", 2100),
+      consent: o["consent"] === true,
+      consentNote: str(o, "consentNote", 600),
+      publish: o["publish"] === true,
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { saveArtisanPage: save } = await import("./artisan-pages");
+      await save(await staff("owner"), data);
+      return true;
+    }),
+  );
+
+export const setArtisanPhoto = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => {
+    const o = obj(d);
+    return {
+      id: str(o, "id", 36),
+      base64: o["base64"] === null ? null : str(o, "base64", 6_000_000),
+    };
+  })
+  .handler(async ({ data }) =>
+    catalogueSafely(async () => {
+      sameOrigin();
+      const { setArtisanPhoto: set } = await import("./artisan-pages");
+      await set(await staff("owner"), data.id, data.base64);
+      return true;
+    }),
+  );
+
 export const decideSupplierAccount = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => {
     const o = obj(d);

@@ -12,6 +12,7 @@ import {
   Handshake,
   ScrollText,
   Settings,
+  Palette,
   ShoppingCart,
   Ship,
   Users,
@@ -27,6 +28,7 @@ import { DeliverySettings } from "@/modules/admin/DeliverySettings";
 import { PartnerSettlements } from "@/modules/finance/PartnerSettlements";
 import { BusinessDocuments, PartnerRecord } from "@/modules/finance/PartnerDocuments";
 import { SuppliersManager } from "@/modules/admin/SuppliersManager";
+import { ArtisanPages } from "@/modules/admin/ArtisanPages";
 import { OperationsManager } from "@/modules/admin/OperationsManager";
 import { FinanceManager, OrdersManager } from "@/modules/admin/OrdersFinance";
 import { EmailSettings } from "@/modules/admin/EmailSettings";
@@ -147,6 +149,13 @@ function AdminShell({ user }: { user: SessionUser }) {
         show: can(user, "content"),
       },
       {
+        value: "artisan-pages",
+        label: "Artisan pages",
+        icon: Palette,
+        group: "Website",
+        show: owner,
+      },
+      {
         value: "email",
         label: "Email & settings",
         icon: Mail,
@@ -223,6 +232,7 @@ function AdminShell({ user }: { user: SessionUser }) {
         </div>
       )}
       {section === "content" && <ContentEditor />}
+      {section === "artisan-pages" && <ArtisanPages />}
       {section === "email" && <EmailSettings canEdit={owner} />}
       {section === "team" && <TeamManager />}
       {section === "audit" && <AuditLog />}

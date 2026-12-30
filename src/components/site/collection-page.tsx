@@ -203,8 +203,23 @@ export function CollectionPage({
                   {m.mode === "demo" && (
                     <p className="eyebrow text-gold-deep">Illustrative example</p>
                   )}
-                  <h3 className="mt-2 text-2xl">{m.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed">{m.story}</p>
+                  <h3 className="mt-2 text-2xl">
+                    <Link
+                      to="/artisans/$slug"
+                      params={{ slug: m.id }}
+                      className="hover:text-primary"
+                    >
+                      {m.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 line-clamp-4 text-sm leading-relaxed">{m.story}</p>
+                  <Link
+                    to="/artisans/$slug"
+                    params={{ slug: m.id }}
+                    className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-4"
+                  >
+                    See their page<span className="sr-only">: {m.title}</span>
+                  </Link>
                 </div>
               </article>
             ))}

@@ -86,15 +86,9 @@ function CollectionRoute() {
       {...data}
       filters={parseFilters({ ...search, category: data.collection.id })}
       update={(changes) => {
-        const { q, sort, material } = changes;
-        void navigate({
-          search: (old) => ({
-            ...old,
-            ...(q !== undefined ? { q } : {}),
-            ...(sort !== undefined ? { sort } : {}),
-            ...(material !== undefined ? { material } : {}),
-          }),
-        });
+        // Every filter except the category, which is fixed on a collection page. Empty values clear a filter.
+        const { category: _fixed, ...rest } = changes;
+        void navigate({ search: (old) => ({ ...old, ...rest }) });
       }}
     />
   );

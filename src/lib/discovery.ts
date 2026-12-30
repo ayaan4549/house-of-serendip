@@ -19,11 +19,19 @@ export const SITE_DESCRIPTION =
   "House of Serendip brings handmade craft from artisans across Sri Lanka to homes and businesses in the UK, with retail and wholesale supplied from Glasgow, Scotland.";
 /** Collection pages are public whatever their name, because collections are managed in Super Admin. */
 const COLLECTION_PATH = /^\/collections\/[a-z0-9][a-z0-9-]{0,119}$/;
+const ARTISAN_PATH = /^\/artisans\/[a-z0-9][a-z0-9-]{0,119}$/;
 export function publicPath(path: string): boolean {
-  return (PUBLIC_PATHS as readonly string[]).includes(path) || COLLECTION_PATH.test(path);
+  return (
+    (PUBLIC_PATHS as readonly string[]).includes(path) ||
+    COLLECTION_PATH.test(path) ||
+    ARTISAN_PATH.test(path)
+  );
 }
 /** Public pages for the sitemap: the fixed pages plus every visible collection (from the database). */
-function sitemapPaths(collectionSlugs?: readonly string[]): string[] {
+function sitemapPaths(
+  collectionSlugs?: readonly string[],
+  artisanSlugs: readonly string[] = [],
+): string[] {
   if (!collectionSlugs) return [...PUBLIC_PATHS];
   const fixed = PUBLIC_PATHS.filter((p) => !p.startsWith("/collections/"));
   return [
@@ -31,6 +39,7 @@ function sitemapPaths(collectionSlugs?: readonly string[]): string[] {
     ...collectionSlugs
       .filter((s) => COLLECTION_PATH.test("/collections/" + s))
       .map((s) => "/collections/" + s),
+    ...artisanSlugs.map((s) => "/artisans/" + s).filter((p) => ARTISAN_PATH.test(p)),
   ];
 }
 export function discoveryEnabled(url: URL, configured: boolean): boolean {
@@ -43,6 +52,7 @@ export function robotsText(enabled: boolean): string {
     "Disallow: /",
     ...PUBLIC_PATHS.filter((p) => !p.startsWith("/collections/")).map((p) => "Allow: " + p + "$"),
     "Allow: /collections/",
+    "Allow: /artisans/",
     "Allow: /assets/",
     "Allow: /favicon.ico",
     "Allow: /og-image.jpg",
@@ -53,10 +63,13 @@ export function robotsText(enabled: boolean): string {
     "",
   ].join("\n");
 }
-export function sitemapXml(collectionSlugs?: readonly string[]): string {
+export function sitemapXml(
+  collectionSlugs?: readonly string[],
+  artisanSlugs?: readonly string[],
+): string {
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-    sitemapPaths(collectionSlugs)
+    sitemapPaths(collectionSlugs, artisanSlugs)
       .map((p) => "<url><loc>" + SITE_ORIGIN + p + "</loc></url>")
       .join("") +
     "</urlset>\n"

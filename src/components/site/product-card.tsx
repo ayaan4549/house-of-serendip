@@ -2,7 +2,7 @@ import { useOptionalRetail } from "@/modules/commerce/RetailProvider";
 import { offer } from "@/modules/commerce/retail";
 import { Link } from "@tanstack/react-router";
 import type { Product } from "@/data/products";
-import { useCatalogue, useCategoryName } from "@/modules/catalogue/catalogue-context";
+import { findMaker, useCatalogue, useCategoryName } from "@/modules/catalogue/catalogue-context";
 import { formatGBP } from "@/lib/cart";
 import { ShowcaseBadge } from "./bits";
 
@@ -10,7 +10,10 @@ export function ProductCard({ product }: { product: Product }) {
   const categoryName = useCategoryName();
   const demo = useOptionalRetail();
   // Database prices are authoritative; the in-browser demo basket only prices the built-in showcase.
-  const fromDatabase = useCatalogue().source === "database";
+  const catalogue = useCatalogue();
+  const fromDatabase = catalogue.source === "database";
+  const maker = findMaker(catalogue, product.makerId);
+  const makerName = maker?.title ?? product.makerBrand;
   const current = demo && !fromDatabase ? offer(demo.state, product.slug) : undefined;
   const showcase = product.mode === "demo";
   return (
@@ -38,9 +41,20 @@ export function ProductCard({ product }: { product: Product }) {
             {product.name}
           </Link>
         </h3>
-        {product.makerBrand && (
+        {makerName && (
           <p className="mt-1 text-xs text-muted-foreground">
-            {product.makerBrand}
+            By{" "}
+            {maker ? (
+              <Link
+                to="/artisans/$slug"
+                params={{ slug: maker.id }}
+                className="underline underline-offset-2 hover:text-primary"
+              >
+                {makerName}
+              </Link>
+            ) : (
+              makerName
+            )}
             {showcase ? " · Showcase example" : ""}
           </p>
         )}

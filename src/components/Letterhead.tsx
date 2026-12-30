@@ -1,3 +1,4 @@
+import { COMPANY } from "@/lib/company";
 import type { ReactNode } from "react";
 
 /**
@@ -95,7 +96,11 @@ export function LetterheadDocument({
                     <p style={{ fontWeight: 700, color: TEAL }}>
                       UNITED KINGDOM&nbsp;&nbsp;|&nbsp;&nbsp;HOUSE OF SERENDIP
                     </p>
-                    <p style={{ color: TEAL }}>House of Serendip UK Ltd (incorporation pending)</p>
+                    <p style={{ color: TEAL }}>
+                      A trading name of {COMPANY.name}, registered in {COMPANY.registeredIn} no.{" "}
+                      {COMPANY.number}
+                    </p>
+                    <p style={{ color: GREY }}>Registered office: {COMPANY.office}</p>
                     <p style={{ color: GREY }}>1/2, 165 Earl Street, Glasgow, G14 0DB, UK</p>
                     <p style={{ color: GREY }}>info@houseofserendip.com</p>
                   </div>

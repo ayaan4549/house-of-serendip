@@ -6,6 +6,7 @@ import { passwordHash } from "../../backend/auth";
 import { audit, type User } from "./auth";
 import { can, canAny } from "../lib/permissions";
 import { CatalogueError, invalidateCatalogue, sniffImage } from "./catalogue";
+import { artisanPagesReady } from "./artisan-pages";
 import { db, tx, type Db } from "./db";
 
 const fail = (m: string): never => {
@@ -183,6 +184,12 @@ export async function updateOwnProfile(user: User, profile: ProfileInput): Promi
       ],
     );
     await d.exec("UPDATE accounts SET locale = ? WHERE id = ?", [f.locale, user.id]);
+    // Withdrawing permission takes their public page down; only the Super Admin can publish it again.
+    if (!f.publicConsent && (await artisanPagesReady()))
+      await d.exec(
+        "UPDATE artisan_pages SET status = 'draft', version = version + 1 WHERE organisation_id = ? AND status = 'published'",
+        [user.organisationId],
+      );
     await audit(
       d,
       user.id,

@@ -2,7 +2,7 @@ import { seo } from "@/modules/content/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Notice } from "@/components/site/bits";
 import { useMakers } from "@/modules/catalogue/catalogue-context";
-export const Route = createFileRoute("/artisans")({
+export const Route = createFileRoute("/artisans/")({
   head: ({ matches }) => seo(matches, "seoArtisansTitle", "seoArtisansDescription"),
   component: Artisans,
 });
@@ -43,9 +43,20 @@ function Artisans() {
                 {m.mode === "demo" && (
                   <p className="eyebrow text-gold-deep">Illustrative example</p>
                 )}
-                <h2 className="mt-2 text-2xl">{m.title}</h2>
+                <h2 className="mt-2 text-2xl">
+                  <Link to="/artisans/$slug" params={{ slug: m.id }} className="hover:text-primary">
+                    {m.title}
+                  </Link>
+                </h2>
                 <p className="mt-1 text-sm text-muted-foreground">{m.craft}</p>
-                <p className="mt-4 text-sm leading-relaxed">{m.story}</p>
+                <p className="mt-4 line-clamp-4 text-sm leading-relaxed">{m.story}</p>
+                <Link
+                  to="/artisans/$slug"
+                  params={{ slug: m.id }}
+                  className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4"
+                >
+                  See their page<span className="sr-only">: {m.title}</span>
+                </Link>
               </div>
             </article>
           ))}
